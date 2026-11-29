@@ -71,7 +71,7 @@
     --series-veg:     #eb6834;
     --series-pyroca:  #1baf7a;
     --series-cpt:     #c0399f;
-    --series-blendid: #2ea8a8;
+    --series-blendid: #a08e68;   /* §176 Blendid's champagne (Blendid Ops) */
     --series-total:   #4a3aa7;
 
     --good:           #0ca30c;
@@ -98,7 +98,7 @@
       --series-veg:     #d95926;
       --series-pyroca:  #199e70;
       --series-cpt:     #d452b3;
-      --series-blendid: #3fc1c1;
+      --series-blendid: #c8b48f;
       --series-total:   #9085e9;
     }
   }
@@ -121,7 +121,7 @@
     --series-veg:     #d95926;
     --series-pyroca:  #199e70;
     --series-cpt:     #d452b3;
-    --series-blendid: #3fc1c1;
+    --series-blendid: #c8b48f;
     --series-total:   #9085e9;
   }
 
@@ -156,6 +156,26 @@
     font-size: 20px;
     margin: 0 0 4px;
   }
+  /* §176 the Daily Fruit logo (white artwork): on a small white badge so it also reads in dark mode */
+  .df-logo { display: inline-block; background: #fff; border-radius: 8px; padding: 6px 10px; line-height: 0; }
+  .df-logo img { height: 40px; width: auto; display: block; }
+  /* §176 Blendid's wordmark and colours, as in Blendid Ops (blendid.co.za): black and white, champagne accent */
+  .blendid-mark { font-weight: 700; letter-spacing: 6px; color: #000; text-transform: uppercase; }
+  body.biz-blendid {
+    --brand: #111111; --brand-ink: #ffffff; --page: #ffffff; --gridline: #e7e2d9; --text-muted: #77706a;
+    --series-blendid: #a08e68;
+  }
+  body.biz-blendid header.topbar { background: #000; border-bottom: 3px solid #c8b48f; color: #fff; }
+  body.biz-blendid header.topbar h1 { color: #fff; text-transform: uppercase; letter-spacing: 3px; font-weight: 600; }
+  body.biz-blendid header.topbar nav.tabs button { color: #cfcac0; }
+  body.biz-blendid header.topbar nav.tabs button.active { background: transparent; color: #fff; box-shadow: inset 0 -2px 0 #c8b48f; }
+  body.biz-blendid header.topbar .btn.secondary { color: #fff; border-color: rgba(255,255,255,0.28); }
+  body.biz-blendid header.topbar .who { color: #cfcac0; }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) body.biz-blendid { --brand: #c8b48f; --brand-ink: #000000; --page: #0d0d0d; --gridline: #2c2a26; --text-muted: #9a9387; --series-blendid: #c8b48f; }
+  }
+  :root[data-theme="dark"] body.biz-blendid { --brand: #c8b48f; --brand-ink: #000000; --page: #0d0d0d; --gridline: #2c2a26; --text-muted: #9a9387; --series-blendid: #c8b48f; }
+
   .login-card p.sub {
     color: var(--text-secondary);
     font-size: 13px;
@@ -798,6 +818,7 @@
 <!-- ==================== LOGIN ==================== -->
 <div id="login-screen">
   <div class="login-card">
+    <div class="df-logo" style="margin:0 0 16px;"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit"></div>
     <h1>Daily Fruit Financials</h1>
     <p class="sub">Daily Fruit Group &middot; Daily Fruit Cpt &middot; Blendid</p>
     <div class="field">
@@ -829,6 +850,7 @@
 
 <div id="group-picker-screen">
   <div class="group-picker-card">
+    <div class="df-logo" style="margin:0 0 16px;"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit"></div>
     <h1>Which company?</h1>
     <p class="sub">Pick a company to see its dashboard, history and payroll. You can switch at any time from the menu bar.</p>
     <div class="group-tile-grid" id="group-tile-grid"></div>
@@ -2146,7 +2168,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-11-29.263-df-logo';
+  var FRONTEND_BUILD = '2026-11-29.264-brands';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -2875,13 +2897,14 @@
   // ================= COMPANY GROUP TILE PICKER =================
   function showGroupPicker() {
     document.getElementById('app').style.display = 'none';
+    document.body.classList.remove('biz-blendid');
     var grid = document.getElementById('group-tile-grid');
     grid.innerHTML = '';
     state.companyGroups.forEach(function (g) {
       var tile = document.createElement('div');
       tile.className = 'group-tile';
       tile.style.setProperty('--dot', colorForGroup_(g.key));
-      tile.innerHTML = '<div class="group-tile-dot"></div>' + esc(g.name);
+      tile.innerHTML = '<div class="group-tile-dot"></div>' + (g.key === 'blendid' ? '<span class="blendid-mark" style="letter-spacing:4px;">' + esc(g.name) + '</span>' : esc(g.name));
       tile.addEventListener('click', function () {
         state.companyGroup = g.key;
         enterGroup();
@@ -2940,6 +2963,7 @@
     var activeGroup = state.companyGroups.filter(function (g) { return g.key === state.companyGroup; })[0];
     var label = document.getElementById('active-group-label');
     var appNameLabel = document.getElementById('app-name-label');
+    document.body.classList.toggle('biz-blendid', state.companyGroup === 'blendid');   // §176 Blendid's colours
     if (activeGroup && state.companyGroups.length > 1) {
       // Show just the current company name -- no "Daily Fruit Financials"
       // alongside it at all, per Shane's request.
@@ -4538,14 +4562,15 @@
   function renderPayslipHtml(res) {
     var emp = res.employee, co = res.company, c = res.calc, y = res.ytdTotals || {}, notesByType = res.notesByType || {};
 
-    var companyBlock = co
+    var psLogo = coLogoHtml_(co ? co.name : '', 44);   // §176 Daily Fruit logo, or Blendid's wordmark
+    var companyBlock = psLogo + (co
       ? '<div class="ps-company">' + esc(co.name || 'Company') + '</div>' +
         '<div class="ps-company-meta">' +
           (co.address ? esc(co.address) + '<br>' : '') +
           'PAYE: ' + esc(co.payeNumber || '—') + ' &nbsp;&nbsp; UIF: ' + esc(co.uifNumber || '—') + ' &nbsp;&nbsp; SDL: ' + esc(co.sdlNumber || '—') +
         '</div>'
       : '<div class="ps-company">Daily Fruit</div>' +
-        '<div class="ps-company-meta error-text">No company linked to the "' + esc(emp.department) + '" department yet — set this in Settings &rarr; Companies.</div>';
+        '<div class="ps-company-meta error-text">No company linked to the "' + esc(emp.department) + '" department yet — set this in Settings &rarr; Companies.</div>');
 
     // Overtime shows as "X Hrs @ Rate Y" whenever hours are known (this
     // month's live preview, or a run from after the AdjOvertimeHours column
@@ -7355,6 +7380,12 @@
   // ---- the documents (PDF through the payslip window's Download button) ----
   // §175d the Daily Fruit logo (Shane's file, Accountability part cut off), served from the website next to index.html
   var DISC_LOGO_SRC_ = 'icons/daily-fruit-logo.png';
+  // §176 a company's logo on paper (letters, payslips, staff links): Blendid's wordmark (as in Blendid Ops), else Daily Fruit's
+  function coLogoHtml_(companyName, h) {
+    // Blendid: "BLENDID / SUPERFOODS" in the logo's style until the logo file is supplied (the ring emblem is left out)
+    if (/blendid/i.test(companyName || '')) return '<div style="margin:0 0 6px; font-family:Futura, \'Century Gothic\', Avenir, \'Segoe UI\', Arial, sans-serif; color:#231f20; line-height:1;"><div style="font-size:' + Math.round(h * 0.62) + 'px; font-weight:500; letter-spacing:' + Math.round(h * 0.2) + 'px;">BLENDID</div><div style="font-size:' + Math.round(h * 0.2) + 'px; letter-spacing:' + Math.round(h * 0.12) + 'px; margin-top:' + Math.round(h * 0.12) + 'px; padding-left:' + Math.round(h * 0.42) + 'px;"><b>SUPER</b>FOODS</div></div>';
+    return '<img src="icons/daily-fruit-logo.png" alt="Daily Fruit" style="height:' + h + 'px; width:auto; display:block; margin:0 0 6px;">';
+  }
   // §175c (no longer used on letters) the app icon's fruit as SVG
   var DISC_LOGO_SVG_ = '<svg width="46" height="46" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" aria-label="Daily Fruit"><circle cx="256" cy="286" r="150" fill="#E86A38"/><circle cx="304" cy="316" r="108" fill="#C9552B"/><circle cx="200" cy="226" r="45" fill="#F59E7B"/><rect x="254" y="132" width="14" height="26" rx="4" fill="#6B3B1F" transform="rotate(25 261 145)"/><ellipse cx="271" cy="98" rx="62" ry="34" fill="#1DB07E" transform="rotate(35 271 98)"/><line x1="226" y1="66" x2="318" y2="130" stroke="#13865F" stroke-width="5"/></svg>';
   function discShowDoc_(title, x, html, noHead) {
@@ -7371,8 +7402,8 @@
     // §175c room to sign: a tall empty space above each line, then name and a date line
     var sig = function (labels) { return '<table style="width:100%; margin-top:28px; border-collapse:collapse;"><tr>' + labels.map(function (l) { return '<td style="padding:0 18px 0 0; vertical-align:bottom;"><div style="height:64px;"></div><div style="border-top:1px solid #000; padding-top:4px; font-size:12px;">' + l + '<div style="margin-top:14px;">Date: ______________________</div></div></td>'; }).join('') + '</tr></table>'; };
     var head = function (title) {
-      var co = x.company || 'Daily Fruit', isDf = /daily\s*fruit/i.test(co);   // §175d the Daily Fruit logo (not on Blendid letters)
-      return '<div style="display:flex; justify-content:space-between; align-items:flex-start;"><div>' + (isDf ? '<img src="' + DISC_LOGO_SRC_ + '" alt="Daily Fruit" style="height:46px; width:auto; display:block; margin:0 0 6px;">' : '') + '<div style="font-size:' + (isDf ? '13' : '16') + 'px; font-weight:700;">' + esc(co) + '</div></div><div style="font-size:12px;">' + (r.caseNo && r.caseNo.charAt(0) !== '(' ? 'Case ' + esc(r.caseNo) : '') + '</div></div><div style="margin:2px 0 14px;">' + esc(long(r.issued)) + '</div>' +
+      var co = x.company || 'Daily Fruit';   // §176 the Daily Fruit logo for every company except Blendid, which gets its wordmark
+      return '<div style="display:flex; justify-content:space-between; align-items:flex-start;"><div>' + coLogoHtml_(co, 46) + '<div style="font-size:13px; font-weight:700;">' + esc(co) + '</div></div><div style="font-size:12px;">' + (r.caseNo && r.caseNo.charAt(0) !== '(' ? 'Case ' + esc(r.caseNo) : '') + '</div></div><div style="margin:2px 0 14px;">' + esc(long(r.issued)) + '</div>' +
         '<div><strong>Employee:</strong> ' + (x.name ? esc(x.name) : '______________________________') + (x.employeeNumber ? ' (No. ' + esc(x.employeeNumber) + ')' : '') + '<br><strong>Department:</strong> ' + (x.department ? esc(x.department) + (x.role ? ' · ' + esc(x.role) : '') : '______________________') + '</div>' +
         '<div style="font-size:16px; font-weight:700; margin:16px 0 10px; text-decoration:underline;">' + esc(title) + '</div>';
     };
@@ -14077,6 +14108,7 @@
         return out;
       };
       var picked = function () { return Object.keys(st.pick).filter(function (k) { return st.pick[k]; }).sort(); };
+      var lpLogo = function (d) { return /blendid/i.test(d.company || '') ? '<div style="background:#fff; display:inline-block; padding:8px 12px; border-radius:6px; margin:0 0 10px;">' + coLogoHtml_(d.company, 34) + '</div>' : '<div class="df-logo" style="margin:0 0 10px;"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit" style="height:34px;"></div>'; };   // §176
       // §107: once every day is finalized, the link shows the person's final days
       var rosterHtml = function (d) {
         var ok = {}; (d.approvedDates || []).forEach(function (x) { ok[x] = true; });
@@ -14094,7 +14126,7 @@
           else cal += '<div class="lp-day no">' + num + '<small>off</small></div>';
         }
         cal += '</div>';
-        return '<div style="font-size:12px; color:var(--text-muted);">' + esc(d.company) + '</div><h1>December roster — ' + esc(d.name) + '</h1>' +
+        return lpLogo(d) + '<div style="font-size:12px; color:var(--text-muted);">' + esc(d.company) + '</div><h1>December roster — ' + esc(d.name) + '</h1>' +
           '<div class="lp-sub">' + esc(d.department) + '. This is final: the days you work between 1 December and 8 January, with your shift times, and your approved leave. Speak to HR if something is wrong.</div>' +
           '<div class="lp-bal"><div><b>' + nWork + '</b>days you work</div><div><b>' + nLeave + '</b>days of leave</div></div>' + cal +
           '<div style="font-size:12px; color:var(--text-muted); margin-top:10px;"><span style="color:var(--brand); font-weight:700;">Orange border</span> = you work (shift times shown) · <span style="color:var(--good); font-weight:700;">green</span> = leave · grey = off, public holiday or closed.</div>' +
@@ -14107,7 +14139,7 @@
         if (d.rosterFinal) { root.innerHTML = rosterHtml(d); return; }   // §107 the final roster replaces the request form
         var y1 = String(d.year), y2 = String(d.nextYear), c = cost(picked()), decided = d.status === 'Approved' || d.status === 'Declined';
         var approved = {}; (d.approvedDates || []).forEach(function (x) { approved[x] = true; });
-        var h = '<div style="font-size:12px; color:var(--text-muted);">' + esc(d.company) + '</div><h1>December leave — ' + esc(d.name) + '</h1>' +
+        var h = lpLogo(d) + '<div style="font-size:12px; color:var(--text-muted);">' + esc(d.company) + '</div><h1>December leave — ' + esc(d.name) + '</h1>' +
           '<div class="lp-sub">' + esc(d.department) + '. Choose the days you would like off between 1 December and 8 January. ' + (d.open && !d.rechoose ? 'You can change your choice until <strong>' + esc(d.deadlineLabel || d.deadline) + '</strong>.' : '') + '</div>' +
           '<div class="lp-bal"><div><b>' + d.left + '</b>days left in ' + y1 + (d.firstYear ? ' (built up so far this year)' : '') + '<br>Unused leave is lost on 31 December.</div><div><b>' + d.leftNext + '</b>days for ' + y2 + '<br>For the days from 1 January.</div></div>';
         if (d.status === 'Approved') h += '<div class="wa-box" style="border-color:var(--good);"><strong>Approved:</strong> ' + d.approvedDates.length + ' day(s), marked green below.' + (d.decisionNote ? ' ' + esc(d.decisionNote) : '') + (d.approvedDates.join() !== d.requested.join() ? ' Your days were changed: green days are your leave (marked "added by HR" where you did not ask for them); crossed-out days were not approved.' : '') + '</div>';
