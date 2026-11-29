@@ -2146,7 +2146,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-11-29.259-hr-discipline';
+  var FRONTEND_BUILD = '2026-11-29.263-df-logo';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -7097,15 +7097,16 @@
   function discStepFormHtml_(d, opt) {
     var mgrOpts = '<option value="">— choose —</option>' + d.managers.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('');
     var offSel = opt.absence ? '' : '<div class="field" style="grid-column:1/-1;"><label>Offence (from the disciplinary code)</label><select id="disc-off"><option value="">— choose —</option>' + Object.keys(d.categories).map(function (c) {
-      return '<optgroup label="' + esc(d.categories[c]) + '">' + d.offences.filter(function (o) { return o.cat === c && o.code !== 'ABS' && o.code !== 'ABSCOND'; }).map(function (o) { return '<option value="' + o.code + '"' + (opt.offence === o.code ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') + '</optgroup>';
+      return '<optgroup label="' + esc(d.categories[c]) + '">' + d.offences.filter(function (o) { return o.cat === c; }).map(function (o) { return '<option value="' + o.code + '"' + (opt.offence === o.code ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') + '</optgroup>';
     }).join('') + '</select><div class="hint" id="disc-off-rule" style="font-size:12px;"></div></div>' +
       '<div class="field"><label>Date of the incident</label><input type="date" id="disc-inc" max="' + esc(d.today) + '" value="' + esc(opt.date || '') + '"></div>' +
+      '<div class="field"><label>Last day (only if it ran over several days)</label><input type="date" id="disc-inc-to" max="' + esc(d.today) + '"></div>' +
       '<div class="field" style="grid-column:1/-1;"><label id="disc-details-label">What happened (when, where, what was done or said, who saw it)</label><textarea id="disc-details" rows="3" maxlength="1200" style="width:100%;">' + esc(opt.details || '') + '</textarea></div>';
     return '<div class="wa-box" style="margin-top:14px;" id="disc-next-box">' + (opt.absence ? '<strong>Next step: ' + esc(d.labels[opt.kind]) + '</strong> for ' + esc(discShortDates_(opt.dates)) + '<div style="font-size:12px; margin-top:4px;">' + esc(opt.why) + '</div>' : '<strong id="disc-next-title">' + (opt.caseNo ? 'Next step in case ' + esc(opt.caseNo) : 'New case') + '</strong><div style="font-size:12px; margin-top:4px;" id="disc-next-why">Choose the offence and the incident date to see the next step.</div>') +
       '<div style="font-size:12px; margin-top:6px;"><strong>Before any warning:</strong> meet the employee, tell them what they are accused of and ask for their side. Write down what they say. Check whether there is a good reason (a sick note, an emergency, an instruction they did not get).</div></div>' +
       '<div style="margin-top:10px; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;">' + offSel +
       '<div class="field"><label>Step</label><select id="disc-kind"></select></div>' +
-      '<div class="field"><label>Date of this step</label><input type="date" id="disc-issued" value="' + esc(d.today) + '" max="' + esc(d.today) + '"></div>' +
+      '<div class="field"><label>Date of this step (the day it is given / handed over)</label><input type="date" id="disc-issued" value="' + esc(d.today) + '" max="' + esc(new Date(new Date(d.today + 'T00:00:00Z').getTime() + 14 * 86400000).toISOString().slice(0, 10)) + '"></div>' +
       '<div class="field"><label id="disc-by-label">Manager dealing with it</label><select id="disc-by">' + mgrOpts + '</select></div>' +
       '<div class="field" data-disc-f="side" style="grid-column:1/-1;"><label>Employee\'s explanation (what they said)</label><textarea id="disc-side" rows="2" maxlength="600" style="width:100%;"></textarea></div>' +
       '<div class="field" data-disc-f="sign"><label>Employee signed?</label><select id="disc-signed"><option value="">— choose —</option><option value="yes">Yes, signed</option><option value="refused">Refused to sign</option></select></div>' +
@@ -7125,7 +7126,14 @@
   function discStepFormWire_(d, x, opt) {
     var kSel = document.getElementById('disc-kind'), suggested = opt.absence ? opt.kind : '';
     var offCode = function () { return opt.absence ? opt.offence : (document.getElementById('disc-off').value || ''); };
-    var datesNow = function () { return opt.absence ? opt.dates : (document.getElementById('disc-inc').value ? [document.getElementById('disc-inc').value] : []); };
+    var datesNow = function () {
+      if (opt.absence) return opt.dates;
+      var a = document.getElementById('disc-inc').value, b = document.getElementById('disc-inc-to').value, out = [];
+      if (!a) return [];
+      if (!b || b <= a) return [a];
+      for (var t = new Date(a + 'T00:00:00Z'), g = 0; t.toISOString().slice(0, 10) <= b && g < 62; t = new Date(t.getTime() + 86400000), g++) out.push(t.toISOString().slice(0, 10));
+      return out;
+    };
     var kindsFor = function (code) {
       var o = discOff_(code);
       if (!code) return [];
@@ -7142,6 +7150,7 @@
       var o = discOff_(offCode()), ds = datesNow(), det = opt.absence ? '' : document.getElementById('disc-details').value.trim();
       if (!o.code) return '';
       if (o.code === 'ABS' || o.code === 'ABSCOND') return 'Unauthorised absence from work on ' + ds.join(', ') + ' (' + ds.length + ' work day' + (ds.length === 1 ? '' : 's') + '), without permission and without notifying your manager' + (ds.length >= d.seriousDays ? ', amounting to possible abscondment' : '') + '.';
+      det = det ? det.charAt(0).toLowerCase() + det.slice(1) : '';
       return o.name + ': on ' + ds.join(', ') + ' you allegedly ' + (det || '...') + (/[.!?]$/.test(det) ? '' : '.');
     };
     var chargeTouched = false;
@@ -7166,17 +7175,17 @@
     var suggest = function () {
       if (opt.absence) return;
       var code = offCode(), dt = (datesNow()[0] || ''), o = discOff_(code);
-      document.getElementById('disc-off-rule').textContent = code ? 'Rule: ' + o.rule : '';
+      document.getElementById('disc-off-rule').innerHTML = code ? esc('Rule: ' + o.rule) + (code === 'ABS' || code === 'ABSCOND' ? '<br><strong style="color:var(--warning);">Only for absences the clock system did not record</strong> (not on BioTime, walked off during the shift, abscondment you know of before Absent Management). Days confirmed in Absent Management appear on the Discipline page by themselves; use those instead.' + (code === 'ABS' ? ' 3 or more work days in a row: choose Abscondment.' : '') : '') : '';
       if (!code || !dt) { suggested = ''; fillKinds(); return; }
       document.getElementById('disc-next-why').textContent = 'Working out the next step…';
-      callApi('getDisciplineSuggest', { employeeId: x.employeeId, offence: code, date: dt }).then(function (res) {
+      callApi('getDisciplineSuggest', { employeeId: x.employeeId, offence: code, date: dt, dateTo: datesNow()[datesNow().length - 1] }).then(function (res) {
         if (!res || !res.ok) { document.getElementById('disc-next-why').textContent = (res && res.error) || ''; return; }
         suggested = res.kind; document.getElementById('disc-next-title').textContent = 'Next step: ' + d.labels[res.kind]; document.getElementById('disc-next-why').textContent = res.why; fillKinds();
       });
     };
     kSel.addEventListener('change', showF); document.getElementById('disc-signed').addEventListener('change', showF);
     document.getElementById('disc-charge').addEventListener('input', function () { chargeTouched = true; });
-    if (!opt.absence) { document.getElementById('disc-off').addEventListener('change', suggest); document.getElementById('disc-inc').addEventListener('change', suggest); document.getElementById('disc-details').addEventListener('input', function () { if (!chargeTouched) showF(); }); }
+    if (!opt.absence) { document.getElementById('disc-off').addEventListener('change', suggest); document.getElementById('disc-inc').addEventListener('change', suggest); document.getElementById('disc-inc-to').addEventListener('change', function () { suggest(); if (!chargeTouched) showF(); }); document.getElementById('disc-details').addEventListener('input', function () { if (!chargeTouched) showF(); }); }
     fillKinds(); suggest();
     var values = function () {
       return { op: 'record', kind: kSel.value, offence: offCode(), dates: datesNow().join(','), details: opt.absence ? '' : document.getElementById('disc-details').value, caseNo: opt.caseNo || '',
@@ -7199,7 +7208,7 @@
       if (warn) { var t = new Date(v.issued + 'T00:00:00Z'), m0 = t.getUTCMonth() + d.validity[k], y = t.getUTCFullYear() + Math.floor(m0 / 12), mm = m0 % 12, dim = new Date(Date.UTC(y, mm + 1, 0)).getUTCDate();
         exp = new Date(Date.UTC(y, mm, Math.min(t.getUTCDate(), dim)) - 86400000).toISOString().slice(0, 10); }
       var o = discOff_(v.offence);
-      discDoc_(x, { kind: k, dates: v.dates.split(','), issued: v.issued, expires: exp, employeeSide: v.employeeSide, issuedBy: v.issuedBy, signed: '', witness: '', caseNo: opt.caseNo || '(new case)',
+      discDoc_(x, { kind: k, dates: v.dates.split(','), issued: v.issued, expires: exp, employeeSide: v.employeeSide, issuedBy: v.issuedBy, signed: '', witness: '', caseNo: opt.caseNo || '',
         hearingAt: k === 'abscond' ? v.returnBy : v.hearingAt, venue: v.venue, chair: v.chair, charge: k === 'suspension' ? v.suspendWhy : k === 'pip' ? v.support : v.charge, suspendTo: v.suspendTo, reviewOn: v.reviewOn,
         offence: o.code, offenceName: o.name, rule: o.rule, category: o.cat, details: v.details }, which);
     };
@@ -7344,6 +7353,10 @@
     }); });
   }
   // ---- the documents (PDF through the payslip window's Download button) ----
+  // §175d the Daily Fruit logo (Shane's file, Accountability part cut off), served from the website next to index.html
+  var DISC_LOGO_SRC_ = 'icons/daily-fruit-logo.png';
+  // §175c (no longer used on letters) the app icon's fruit as SVG
+  var DISC_LOGO_SVG_ = '<svg width="46" height="46" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" aria-label="Daily Fruit"><circle cx="256" cy="286" r="150" fill="#E86A38"/><circle cx="304" cy="316" r="108" fill="#C9552B"/><circle cx="200" cy="226" r="45" fill="#F59E7B"/><rect x="254" y="132" width="14" height="26" rx="4" fill="#6B3B1F" transform="rotate(25 261 145)"/><ellipse cx="271" cy="98" rx="62" ry="34" fill="#1DB07E" transform="rotate(35 271 98)"/><line x1="226" y1="66" x2="318" y2="130" stroke="#13865F" stroke-width="5"/></svg>';
   function discShowDoc_(title, x, html, noHead) {
     lastPdfFilenameHint = sanitizeFilenamePart_(title) + (x.name ? '_' + sanitizeFilenamePart_(x.name) : '');
     document.getElementById('payslip-modal-title').textContent = title + (x.name ? ' — ' + x.name : '');
@@ -7355,9 +7368,11 @@
     var d = discState.data, L = d.labels, long = discLongDate_, days = (r.dates || []).map(long).join(', ');
     var off = r.offence ? discOff_(r.offence) : { name: '', rule: '', cat: '' }, offName = r.offenceName || off.name, rule = r.rule || off.rule, inc = (off.cat === 'incapacity');
     var blankLine = function (n) { var s = ''; for (var i = 0; i < (n || 1); i++) s += '<div style="border-bottom:1px solid #999; height:22px;"></div>'; return s; };
-    var sig = function (labels) { return '<table style="width:100%; margin-top:32px; border-collapse:collapse;"><tr>' + labels.map(function (l) { return '<td style="padding:0 12px 0 0; vertical-align:bottom;"><div style="border-top:1px solid #000; padding-top:4px; font-size:12px;">' + l + '<br>Date:</div></td>'; }).join('') + '</tr></table>'; };
+    // §175c room to sign: a tall empty space above each line, then name and a date line
+    var sig = function (labels) { return '<table style="width:100%; margin-top:28px; border-collapse:collapse;"><tr>' + labels.map(function (l) { return '<td style="padding:0 18px 0 0; vertical-align:bottom;"><div style="height:64px;"></div><div style="border-top:1px solid #000; padding-top:4px; font-size:12px;">' + l + '<div style="margin-top:14px;">Date: ______________________</div></div></td>'; }).join('') + '</tr></table>'; };
     var head = function (title) {
-      return '<div style="display:flex; justify-content:space-between;"><div style="font-size:16px; font-weight:700;">' + esc(x.company || 'Daily Fruit') + '</div><div style="font-size:12px;">' + (r.caseNo ? 'Case ' + esc(r.caseNo) : '') + '</div></div><div style="margin:2px 0 14px;">' + esc(long(r.issued)) + '</div>' +
+      var co = x.company || 'Daily Fruit', isDf = /daily\s*fruit/i.test(co);   // §175d the Daily Fruit logo (not on Blendid letters)
+      return '<div style="display:flex; justify-content:space-between; align-items:flex-start;"><div>' + (isDf ? '<img src="' + DISC_LOGO_SRC_ + '" alt="Daily Fruit" style="height:46px; width:auto; display:block; margin:0 0 6px;">' : '') + '<div style="font-size:' + (isDf ? '13' : '16') + 'px; font-weight:700;">' + esc(co) + '</div></div><div style="font-size:12px;">' + (r.caseNo && r.caseNo.charAt(0) !== '(' ? 'Case ' + esc(r.caseNo) : '') + '</div></div><div style="margin:2px 0 14px;">' + esc(long(r.issued)) + '</div>' +
         '<div><strong>Employee:</strong> ' + (x.name ? esc(x.name) : '______________________________') + (x.employeeNumber ? ' (No. ' + esc(x.employeeNumber) + ')' : '') + '<br><strong>Department:</strong> ' + (x.department ? esc(x.department) + (x.role ? ' · ' + esc(x.role) : '') : '______________________') + '</div>' +
         '<div style="font-size:16px; font-weight:700; margin:16px 0 10px; text-decoration:underline;">' + esc(title) + '</div>';
     };
