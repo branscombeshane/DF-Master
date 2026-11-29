@@ -2141,7 +2141,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-11-29.257-discipline';
+  var FRONTEND_BUILD = '2026-11-29.258-discipline-print';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -7074,7 +7074,7 @@
         '<div class="field" data-disc-f="hearing"><label>Venue</label><input type="text" id="disc-venue" maxlength="120" placeholder="e.g. Boardroom, Veg factory"></div>' +
         '<div class="field" data-disc-f="hearing"><label>Chairperson (a manager not involved)</label><select id="disc-chair">' + mgrOpts('') + '</select></div>' +
         '<div class="field" data-disc-f="reason" style="grid-column:1/-1;"><label>Why a different step than the next one?</label><input type="text" id="disc-reason" maxlength="300"></div>' +
-        '</div><div class="toolbar"><button class="btn" type="button" id="disc-save">Save</button><span class="hint" id="disc-save-hint" style="font-size:12px;"></span></div>';
+        '</div><div class="hint" id="disc-save-hint" style="font-size:12px; margin:8px 0 0;"></div><div class="toolbar"><button class="btn secondary" type="button" id="disc-preview">Print letter to sign</button><button class="btn" type="button" id="disc-save">Save</button></div>';
     }
     // records
     h += '<h3 style="font-size:14px; margin:16px 0 6px;">Steps taken</h3>' + (x.records.length ? '<table class="data-table"><thead><tr><th style="text-align:left;">Step</th><th style="text-align:left;">For</th><th style="text-align:left;">Details</th><th></th></tr></thead><tbody>' + x.records.map(function (r) {
@@ -7112,8 +7112,9 @@
         var vis = { side: warn || k === 'counsel', sign: warn, witness: warn && document.getElementById('disc-signed').value === 'refused', 'return': k === 'abscond', hearing: k === 'hearing', reason: k !== n.kind };
         Array.prototype.forEach.call(document.querySelectorAll('[data-disc-f]'), function (el) { el.style.display = vis[el.getAttribute('data-disc-f')] ? '' : 'none'; });
         document.getElementById('disc-by-label').textContent = k === 'hearing' ? 'Manager bringing the charge' : k === 'abscond' ? 'Manager sending the letter' : 'Manager dealing with it';
-        document.getElementById('disc-save').textContent = k === 'hearing' ? 'Save and print the notice' : k === 'abscond' ? 'Save and print the letter' : 'Save and print';
-        document.getElementById('disc-save-hint').textContent = warn ? 'Valid for ' + d.validity[k] + ' months. Print it, read it to the employee in a language they understand, and both sign.' : k === 'hearing' ? 'Hand the notice to the employee at least 48 hours before the hearing.' : '';
+        document.getElementById('disc-preview').textContent = k === 'hearing' ? 'Print the notice' : k === 'counsel' ? 'Print the record' : 'Print letter to sign';
+        document.getElementById('disc-save-hint').innerHTML = warn ? '<strong>1.</strong> Fill in the explanation and manager, then <strong>Print letter to sign</strong> (Download PDF). <strong>2.</strong> Read it to the employee in a language they understand; you both sign (or a witness signs if they refuse). <strong>3.</strong> Choose Signed / Refused and <strong>Save</strong>. Valid for ' + d.validity[k] + ' months.'
+          : k === 'hearing' ? 'Print the notice, hand it to the employee at least 48 hours before the hearing, then Save.' : k === 'abscond' ? 'Print the letter, send / hand it to the employee, then Save.' : 'Print the record if you want it signed, then Save.';
       };
       kSel.addEventListener('change', showF); document.getElementById('disc-signed').addEventListener('change', showF); showF();
       document.getElementById('disc-save').addEventListener('click', function () {
@@ -7121,10 +7122,24 @@
         discSave_({ op: 'record', kind: k, dates: n.dates.join(','), issued: document.getElementById('disc-issued').value, issuedBy: document.getElementById('disc-by').value,
           employeeSide: document.getElementById('disc-side').value, signed: document.getElementById('disc-signed').value, witness: document.getElementById('disc-witness').value,
           returnBy: document.getElementById('disc-return').value, hearingAt: at, venue: document.getElementById('disc-venue').value, chair: document.getElementById('disc-chair').value,
-          reason: document.getElementById('disc-reason').value }, this, 'Saved', x.employeeId).then(function () {
-            var p2 = discState.data.people.filter(function (p) { return p.employeeId === x.employeeId; })[0], r = p2 && p2.records[0];
-            if (r && r.kind === k && r.dates.join() === n.dates.join() && r.status !== 'withdrawn' && k !== 'counsel') discLetter_(p2, r, false);
-          });
+          reason: document.getElementById('disc-reason').value }, this, 'Saved', x.employeeId);
+      });
+      // §174a the letter is printed and signed BEFORE the step is saved (Shane, 29 Nov: "when can I download the pdf")
+      document.getElementById('disc-preview').addEventListener('click', function () {
+        var k = kSel.value, iss = document.getElementById('disc-issued').value || d.today, by = document.getElementById('disc-by').value;
+        var side = document.getElementById('disc-side').value.trim(), warn = ['verbal', 'written', 'final'].indexOf(k) !== -1, st = document.getElementById('disc-p-status');
+        if (!by) { flashStatus(st, 'Choose the manager first: their name goes on the letter.', 'save-status err', 6000); return; }
+        if ((warn || k === 'counsel') && side.length < 5) { flashStatus(st, 'Write down the employee\'s explanation first: it goes on the letter.', 'save-status err', 6000); return; }
+        var at = document.getElementById('disc-at').value;
+        if (k === 'hearing' && (!at || !document.getElementById('disc-venue').value.trim() || !document.getElementById('disc-chair').value)) { flashStatus(st, 'Fill in the hearing date, venue and chair first.', 'save-status err', 6000); return; }
+        if (k === 'abscond' && !document.getElementById('disc-return').value) { flashStatus(st, 'Give the date they must return by first.', 'save-status err', 6000); return; }
+        var exp = '';
+        if (warn) { var t = new Date(iss + 'T00:00:00Z'), m0 = t.getUTCMonth() + d.validity[k], y = t.getUTCFullYear() + Math.floor(m0 / 12), mm = m0 % 12, dim = new Date(Date.UTC(y, mm + 1, 0)).getUTCDate();
+          var e1 = new Date(Date.UTC(y, mm, Math.min(t.getUTCDate(), dim)) - 86400000); exp = e1.toISOString().slice(0, 10); }
+        var nd = n.dates;
+        discLetter_(x, { kind: k, dates: nd, issued: iss, expires: exp, employeeSide: side, issuedBy: by, signed: '', witness: '',
+          hearingAt: k === 'hearing' ? at : document.getElementById('disc-return').value, venue: document.getElementById('disc-venue').value.trim(), chair: document.getElementById('disc-chair').value,
+          charge: 'Unauthorised absence from work on ' + nd.join(', ') + ' (' + nd.length + ' work day' + (nd.length === 1 ? '' : 's') + '), without permission and without notifying your manager' + (nd.length >= d.seriousDays ? ', amounting to possible abscondment' : '') + '.' }, false);
       });
     }
     var ocb = document.getElementById('disc-oc-save');
@@ -7185,7 +7200,7 @@
         '<p><strong>Your explanation:</strong> ' + esc(r.employeeSide) + '</p>' +
         (r.kind === 'counsel' ? '<p>We discussed your absence and what is expected of you. No warning is given this time.</p>'
           : '<p>' + lvlTxt + '. It is valid from ' + esc(long(r.issued)) + ' until ' + esc(long(r.expires)) + '.</p><p>' + (r.kind === 'final' ? 'Any further misconduct while this final warning is valid may lead to a disciplinary hearing and your <strong>dismissal</strong>.' : 'Further misconduct while this warning is valid will lead to more serious disciplinary action.') + '</p>') +
-        sig(['Manager: ' + esc(r.issuedBy), 'Employee: ' + esc(x.name)].concat(r.signed === 'refused' ? ['Witness (employee refused to sign): ' + esc(r.witness)] : []));
+        sig(['Manager: ' + esc(r.issuedBy), 'Employee: ' + esc(x.name)].concat(r.kind === 'counsel' ? [] : ['Witness (only if the employee refuses to sign)' + (r.witness ? ': ' + esc(r.witness) : '')]));
     }
     var html = head + '<div style="font-size:16px; font-weight:700; margin:16px 0 10px; text-decoration:underline;">' + esc(title) + '</div>' + body + '</div>';
     lastPdfFilenameHint = sanitizeFilenamePart_(title) + '_' + sanitizeFilenamePart_(x.name) + '_' + (r.issued || '');
