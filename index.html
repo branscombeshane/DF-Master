@@ -149,7 +149,7 @@
     border-radius: 16px;
     padding: 36px 32px;
     width: 100%;
-    max-width: 360px;
+    max-width: 420px;
     box-shadow: 0 8px 32px rgba(0,0,0,0.12);
   }
   .login-card h1 {
@@ -159,6 +159,15 @@
   /* §176 the Daily Fruit logo (white artwork): on a small white badge so it also reads in dark mode */
   .df-logo { display: inline-block; background: #fff; border-radius: 8px; padding: 6px 10px; line-height: 0; }
   .df-logo img { height: 40px; width: auto; display: block; }
+  /* §176b the login and company picker belong to both businesses: both logos, same weight, neutral button */
+  .brand-pair { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 18px; }
+  .brand-pair .df-logo img { height: 28px; }
+  .brand-pair .brand-sep { width: 1px; align-self: stretch; background: var(--border); }
+  .group-picker-card .brand-pair { justify-content: center; }
+  .login-card .brand-pair { gap: 10px; justify-content: center; }
+  .login-card .brand-pair .df-logo { padding: 4px 6px; }
+  .login-card .brand-pair .df-logo img { height: 24px; }
+  #login-btn { background: var(--text-primary); color: var(--page); }
   /* §176 Blendid's wordmark and colours, as in Blendid Ops (blendid.co.za): black and white, champagne accent */
   .blendid-mark { font-weight: 700; letter-spacing: 6px; color: #000; text-transform: uppercase; }
   body.biz-blendid {
@@ -818,8 +827,8 @@
 <!-- ==================== LOGIN ==================== -->
 <div id="login-screen">
   <div class="login-card">
-    <div class="df-logo" style="margin:0 0 16px;"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit"></div>
-    <h1>Daily Fruit Financials</h1>
+    <div class="brand-pair"><span class="df-logo"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit"></span><span class="brand-sep"></span><span class="df-logo"><img src="icons/blendid-logo.png" alt="Blendid"></span></div>
+    <h1>Group Financials</h1>
     <p class="sub">Daily Fruit Group &middot; Daily Fruit Cpt &middot; Blendid</p>
     <div class="field">
       <label for="login-name">Name</label>
@@ -850,7 +859,7 @@
 
 <div id="group-picker-screen">
   <div class="group-picker-card">
-    <div class="df-logo" style="margin:0 0 16px;"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit"></div>
+    <div class="brand-pair"><span class="df-logo"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit"></span><span class="brand-sep"></span><span class="df-logo"><img src="icons/blendid-logo.png" alt="Blendid"></span></div>
     <h1>Which company?</h1>
     <p class="sub">Pick a company to see its dashboard, history and payroll. You can switch at any time from the menu bar.</p>
     <div class="group-tile-grid" id="group-tile-grid"></div>
@@ -2168,7 +2177,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-11-29.264-brands';
+  var FRONTEND_BUILD = '2026-11-29.266-neutral-login';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -2904,7 +2913,7 @@
       var tile = document.createElement('div');
       tile.className = 'group-tile';
       tile.style.setProperty('--dot', colorForGroup_(g.key));
-      tile.innerHTML = '<div class="group-tile-dot"></div>' + (g.key === 'blendid' ? '<span class="blendid-mark" style="letter-spacing:4px;">' + esc(g.name) + '</span>' : esc(g.name));
+      tile.innerHTML = '<div class="group-tile-dot"></div>' + esc(g.name);
       tile.addEventListener('click', function () {
         state.companyGroup = g.key;
         enterGroup();
@@ -2973,7 +2982,7 @@
       appNameLabel.classList.remove('app-name-sub');
     } else {
       label.style.display = 'none';
-      appNameLabel.textContent = 'Daily Fruit Financials';
+      appNameLabel.textContent = activeGroup ? activeGroup.name : 'Group Financials';   // §176b a one-company user (e.g. Blendid HR) sees their own company
       appNameLabel.classList.remove('app-name-sub');
     }
 
@@ -7382,8 +7391,8 @@
   var DISC_LOGO_SRC_ = 'icons/daily-fruit-logo.png';
   // §176 a company's logo on paper (letters, payslips, staff links): Blendid's wordmark (as in Blendid Ops), else Daily Fruit's
   function coLogoHtml_(companyName, h) {
-    // Blendid: "BLENDID / SUPERFOODS" in the logo's style until the logo file is supplied (the ring emblem is left out)
-    if (/blendid/i.test(companyName || '')) return '<div style="margin:0 0 6px; font-family:Futura, \'Century Gothic\', Avenir, \'Segoe UI\', Arial, sans-serif; color:#231f20; line-height:1;"><div style="font-size:' + Math.round(h * 0.62) + 'px; font-weight:500; letter-spacing:' + Math.round(h * 0.2) + 'px;">BLENDID</div><div style="font-size:' + Math.round(h * 0.2) + 'px; letter-spacing:' + Math.round(h * 0.12) + 'px; margin-top:' + Math.round(h * 0.12) + 'px; padding-left:' + Math.round(h * 0.42) + 'px;"><b>SUPER</b>FOODS</div></div>';
+    // Blendid's logo (Shane's file, 29 Nov 2026), icons/blendid-logo.png
+    if (/blendid/i.test(companyName || '')) return '<img src="icons/blendid-logo.png" alt="Blendid" style="height:' + h + 'px; width:auto; display:block; margin:0 0 6px;">';
     return '<img src="icons/daily-fruit-logo.png" alt="Daily Fruit" style="height:' + h + 'px; width:auto; display:block; margin:0 0 6px;">';
   }
   // §175c (no longer used on letters) the app icon's fruit as SVG
