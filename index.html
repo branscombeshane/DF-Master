@@ -1660,19 +1660,24 @@
           <div style="overflow-x:auto;"><table class="data-table" id="abs-table"></table></div>
         </div>
         <div class="panel" data-attpanel="discipline">
-          <h2>Absenteeism &amp; discipline</h2>
-          <p class="panel-sub">Every absence HR <strong>confirmed</strong> in Absent Management (no clock-in on a shift day, no leave), grouped into occasions (days in a row count as one), with the next step for each: <strong>verbal warning → written warning → final written warning → disciplinary hearing</strong>. Warnings run 6, 6 and 12 months. 3 or more work days in a row without contact is serious: a return-to-work letter, then a hearing. Sick days with a note are leave, never misconduct. Every step is recorded with the employee's side and prints as a letter to sign. A dismissal is decided by a manager chairing a hearing and approved by the Owner.</p>
-          <details style="margin:0 0 10px;"><summary style="cursor:pointer; color:var(--brand); font-size:13px; font-weight:600;">How to do it fairly (read before the first warning)</summary><div class="wa-box" style="margin-top:6px; font-size:13px; line-height:1.6;">
-            <strong>1. Check first.</strong> Only count days confirmed absent in Absent Management. If the employee brings a sick note or had leave, add the leave there: it is then not misconduct.<br>
-            <strong>2. Hear them.</strong> Before any warning, meet the employee, tell them the dates and ask why. Write down what they say. Do it soon: within days, not months.<br>
-            <strong>3. One step per occasion.</strong> Follow the next step shown. A lighter step is fine with a reason (e.g. a real emergency). Do not skip steps unless the absence is serious (3+ days without contact).<br>
-            <strong>4. Sign.</strong> Print the warning, explain it in a language they understand, and both sign. If they refuse, a witness signs that it was handed over; the warning still stands.<br>
-            <strong>5. Hearing.</strong> Give the notice at least 48 hours before. The chair is a manager who was not involved. The employee may bring a fellow employee or shop steward and ask for an interpreter. If they do not come without a good reason, the hearing may go ahead.<br>
-            <strong>6. Dismissal.</strong> Only after a hearing, normally only with a final written warning running (or for serious misconduct). The Owner approves it; the outcome letter tells them they may refer it to the CCMA within 30 days.<br>
-            <strong>Sundays:</strong> a Sunday only counts when it is on the person's own shift. Missing overtime they agreed to as extra is not the same as missing their shift.</div></details>
+          <h2>Discipline</h2>
+          <p class="panel-sub">The HR disciplinary section. <strong>Absences</strong> HR confirmed in Absent Management appear here by themselves with the next step. Any other matter (late coming, insubordination, theft, safety, driving, poor performance, ill health…) is opened with <strong>+ New case</strong>: choose the offence from the <strong>Disciplinary code</strong>, the date and what happened, and the app gives the fair next step. Every step prints as a document to sign: warnings, charge sheet, notice of hearing, hearing record, outcome, suspension, improvement plan, incapacity enquiry, appeal. Warnings run 6 / 6 / 12 months and count for similar offences only. A dismissal comes only from a hearing (or incapacity enquiry) and is approved by the Owner.</p>
+          <details style="margin:0 0 10px;"><summary style="cursor:pointer; color:var(--brand); font-size:13px; font-weight:600;">How to do it fairly (read before the first case)</summary><div class="wa-box" style="margin-top:6px; font-size:13px; line-height:1.6;">
+            <strong>1. Check the facts.</strong> Get statements (Blank forms) from the employee and witnesses while it is fresh. For absences, only days confirmed absent count; a sick note or leave means it is not misconduct.<br>
+            <strong>2. Hear the employee.</strong> Before any warning, tell them what they are accused of and write down their side. Act within days, not months.<br>
+            <strong>3. Follow the code.</strong> Use the next step shown. A lighter step is fine with a reason. Warnings only step up for a similar offence committed <em>after</em> the earlier warning.<br>
+            <strong>4. Sign.</strong> Print, explain it in a language they understand, and both sign. If they refuse, a witness signs; the warning still stands.<br>
+            <strong>5. Serious cases: hearing.</strong> Give the charge sheet and notice at least 48 hours before. The chair is a manager not involved. The employee may bring a fellow employee or shop steward and an interpreter, call witnesses and question yours. Suspend (on full pay) only if their presence could harm the investigation.<br>
+            <strong>6. Outcome.</strong> The chair weighs the evidence, the employee's record and length of service, then decides. Dismissal normally only with a final written warning running, or for serious misconduct (theft, assault, gross insubordination…). The Owner approves dismissals.<br>
+            <strong>7. Appeal.</strong> The employee may appeal in writing within 5 working days; a manager not involved decides it. A dismissed employee may go to the CCMA within 30 days (other disciplinary action: 90 days).<br>
+            <strong>Poor performance and ill health are not misconduct.</strong> Poor performance: improvement plan with help and a review date, then an incapacity enquiry if not met. Ill health: an incapacity enquiry to consult and consider adjusting the work or other work.<br>
+            <strong>Unprotected strikes</strong> have a special procedure (an ultimatum first): speak to a labour consultant.</div></details>
           <div class="toolbar">
             <select id="disc-dept" aria-label="Department"><option value="">All departments</option></select>
             <input type="search" id="disc-search" placeholder="Search name" style="max-width:220px;">
+            <button class="btn small" type="button" id="disc-new">+ New case</button>
+            <button class="btn secondary small" type="button" id="disc-code">Disciplinary code</button>
+            <button class="btn secondary small" type="button" id="disc-forms">Blank forms</button>
             <span class="save-status" id="disc-status"></span>
           </div>
           <div id="disc-tiles"></div>
@@ -2141,7 +2146,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-11-29.258-discipline-print';
+  var FRONTEND_BUILD = '2026-11-29.259-hr-discipline';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -2163,7 +2168,7 @@
     getCasualWeek: true, getCasualPending: true, getSalaryNeeded: true, getRerunNeeded: true, saveCasual: true, saveCasualHours: true, submitCasualWeek: true, reopenCasualWeek: true, setCasualPaid: true, saveCasualRates: true,
     getAttendanceLinks: true, setAttendanceLink: true, getLeaveTaken: true, setLeaveEntitlement: true, captureLeave: true, getLeaveBalance: true, cancelLeave: true,
     getAttendanceDay: true, getAttendancePerson: true, setAttendanceShift: true,
-    getAttendanceSettings: true, setHolidayRoster: true, getDecPlanner: true, setDecPlanRequired: true, saveShiftSeason: true, deleteAttSetting: true, getAbsences: true, reviewAbsence: true, getDiscipline: true, saveDiscipline: true, getLeaveRequests: true, getLeaveRequestLink: true, getLeaveRequestDays: true, setDecPlanFinal: true, setDecPlanExtra: true, saveDecPlanDay: true, sendRosterWhatsapp: true, sendLeaveRequestWhatsapp: true, decideLeaveRequest: true, reopenLeaveRequest: true, setLeaveRequestDeadline: true, addHoliday: true, removeHoliday: true, saveTimetable: true, renameTimetable: true, saveShiftPattern: true, setAttendanceCutover: true, addManualPunch: true, cancelManualPunch: true
+    getAttendanceSettings: true, setHolidayRoster: true, getDecPlanner: true, setDecPlanRequired: true, saveShiftSeason: true, deleteAttSetting: true, getAbsences: true, reviewAbsence: true, getDiscipline: true, saveDiscipline: true, getDisciplineSuggest: true, getLeaveRequests: true, getLeaveRequestLink: true, getLeaveRequestDays: true, setDecPlanFinal: true, setDecPlanExtra: true, saveDecPlanDay: true, sendRosterWhatsapp: true, sendLeaveRequestWhatsapp: true, decideLeaveRequest: true, reopenLeaveRequest: true, setLeaveRequestDeadline: true, addHoliday: true, removeHoliday: true, saveTimetable: true, renameTimetable: true, saveShiftPattern: true, setAttendanceCutover: true, addManualPunch: true, cancelManualPunch: true
   };
 
   // ================= STATE =================
@@ -3094,7 +3099,7 @@
     { key: 'daily', label: 'Daily Attendance' },
     { key: 'leave', label: 'Leave Management' },
     { key: 'absent', label: 'Absent Management' },
-    { key: 'discipline', label: 'Absenteeism & Discipline' },
+    { key: 'discipline', label: 'Discipline' },
     { key: 'decplan', label: 'December Planner' },
     { key: 'settings', label: 'Shifts & Holidays' },
     { key: 'link', label: 'BioTime Link-up' },
@@ -6968,10 +6973,10 @@
     });
   })();
 
-  // ---------------- Absenteeism & Discipline (SETUP §174) ----------------
+  // ---------------- HR Discipline (SETUP §174 absenteeism, §175 every scenario) ----------------
   var discState = { data: null, filter: 'action', dept: '', search: '' };
-  var DISC_STEP_COLOR_ = { counsel: 'var(--text-muted)', verbal: 'var(--warning)', written: 'var(--warning)', final: 'var(--critical)', abscond: 'var(--critical)', hearing: 'var(--critical)', outcome: 'var(--brand)', owner: 'var(--brand)' };
-  var DISC_RULE_ = 'Employees must come to work for every shift on their roster and, if they cannot, must tell their manager before the shift starts. Being absent without permission is misconduct.';
+  var DISC_STEP_COLOR_ = { counsel: 'var(--text-muted)', verbal: 'var(--warning)', written: 'var(--warning)', final: 'var(--critical)', abscond: 'var(--critical)', hearing: 'var(--critical)', enquiry: 'var(--brand)', pip: 'var(--brand)', suspension: 'var(--critical)', outcome: 'var(--brand)', owner: 'var(--brand)' };
+  var DISC_OUTCOME_ = { not_guilty: 'Not guilty: no sanction', counsel: 'Guilty: counselling', written: 'Guilty: written warning', final: 'Guilty: final written warning', dismiss: 'Dismissal', no_action: 'No action needed', adjust: 'Adjustments / other work / more time agreed' };
   function loadDiscipline_() {
     var st = document.getElementById('disc-status');
     flashStatus(st, 'Loading…', 'save-status', 0);
@@ -6981,18 +6986,15 @@
       discState.data = res; renderDiscipline_();
     }).catch(function () { flashStatus(st, 'Network error', 'save-status err', 6000); });
   }
+  function discLongDate_(dt) { if (!dt) return ''; var t = new Date(String(dt).slice(0, 10) + 'T00:00:00Z'); return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][t.getUTCDay()] + ' ' + t.getUTCDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][t.getUTCMonth()] + ' ' + t.getUTCFullYear(); }
   function discShortDates_(ds) { return (ds || []).map(function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][w] + ' ' + Number(d.slice(8)) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(d.slice(5, 7)) - 1]; }).join(', '); }
-  function discStepText_(x) {
-    var d = discState.data, n = x.next; if (!n) return '';
-    if (n.kind === 'outcome') return 'Record the hearing outcome';
-    if (n.kind === 'owner') return 'Dismissal waiting for the Owner';
-    return d.labels[n.kind];
-  }
+  function discOff_(code) { return (discState.data.offences || []).filter(function (o) { return o.code === code; })[0] || { code: code, name: code, rule: '', cat: '' }; }
   function discKind_(x) {
     if (x.dismissed) return 'dismissed';
-    if (x.next && x.next.kind === 'owner') return 'owner';
-    if (x.next && x.next.kind === 'outcome') return 'hearing';
-    if (x.next) return 'action';
+    var t = x.todo || [];
+    if (t.some(function (q) { return q.kind === 'owner'; })) return 'owner';
+    if (x.next && x.next.kind !== 'outcome' && x.next.kind !== 'owner') return 'action';
+    if (t.some(function (q) { return q.kind === 'outcome' || q.kind === 'appeal' || q.kind === 'suspended' || (q.kind === 'review' && q.due); })) return 'open';
     return 'none';
   }
   function renderDiscipline_() {
@@ -7001,147 +7003,307 @@
     d.people.forEach(function (x) { names[x.department] = true; });
     dSel.innerHTML = '<option value="">All departments</option>' + Object.keys(names).sort().map(function (n) { return '<option' + (n === discState.dept ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
     var inD = function (x) { return (!discState.dept || x.department === discState.dept) && (!discState.search || x.name.toLowerCase().indexOf(discState.search.toLowerCase()) !== -1); };
-    var c = { action: 0, hearing: 0, owner: 0, warn: 0, sunday: 0, all: 0 };
-    d.people.forEach(function (x) { if (!inD(x)) return; var k = discKind_(x); if (k === 'action') c.action++; if (k === 'hearing') c.hearing++; if (k === 'owner') c.owner++; if (x.level && !x.dismissed) c.warn++; if (x.sundays90 && !x.dismissed) c.sunday++; c.all++; });
-    var match = function (x) {
-      var f = discState.filter, k = discKind_(x);
-      return f === 'all' || (f === 'action' && k === 'action') || (f === 'hearing' && k === 'hearing') || (f === 'owner' && k === 'owner') || (f === 'warn' && x.level && !x.dismissed) || (f === 'sunday' && x.sundays90 && !x.dismissed);
-    };
-    var tiles = [['action', 'Action needed', 'var(--critical)', 'Absences to deal with (last ' + d.staleDays + ' days)'], ['hearing', 'Hearings to finish', 'var(--warning)', 'Notice given, outcome not recorded'],
+    var c = { action: 0, open: 0, owner: 0, warn: 0, sunday: 0, all: 0 };
+    d.people.forEach(function (x) { if (!inD(x)) return; var k = discKind_(x); if (c[k] !== undefined && k !== 'all') c[k]++; if (x.warnings && x.warnings.length && !x.dismissed) c.warn++; if (x.sundays90 && !x.dismissed) c.sunday++; c.all++; });
+    var match = function (x) { var f = discState.filter, k = discKind_(x); return f === 'all' || f === k || (f === 'warn' && x.warnings && x.warnings.length && !x.dismissed) || (f === 'sunday' && x.sundays90 && !x.dismissed); };
+    var tiles = [['action', 'Absences to deal with', 'var(--critical)', 'Confirmed absences, last ' + d.staleDays + ' days'], ['open', 'Open cases', 'var(--warning)', 'Hearings, appeals, suspensions, plan reviews due'],
       ['owner', 'Waiting for the Owner', 'var(--brand)', 'Dismissals to approve'], ['warn', 'Warnings running', 'var(--warning)', 'Verbal, written or final not expired'],
-      ['sunday', 'Sunday absences', 'var(--critical)', 'People absent on a Sunday shift, last 90 days'], ['all', 'Everyone', 'var(--text-muted)', 'With confirmed absences or records']];
+      ['sunday', 'Sunday absences', 'var(--critical)', 'Absent on a Sunday shift, last 90 days'], ['all', 'Everyone', 'var(--text-muted)', 'With absences or disciplinary records']];
     var tEl = document.getElementById('disc-tiles');
     tEl.innerHTML = '<div class="kpi-grid casual-tiles" style="margin-bottom:12px;">' + tiles.map(function (t) {
       return '<button type="button" class="kpi-card" data-disc-tile="' + t[0] + '" style="--dot:' + t[2] + ';' + (discState.filter === t[0] ? 'outline:2px solid var(--brand);' : '') + '"><div class="kpi-head"><span class="name">' + t[1] + '</span></div><div class="big">' + c[t[0]] + '</div><div class="cap">' + t[3] + '</div></button>';
     }).join('') + '</div>';
     Array.prototype.forEach.call(tEl.querySelectorAll('[data-disc-tile]'), function (b) { b.addEventListener('click', function () { discState.filter = b.getAttribute('data-disc-tile'); renderDiscipline_(); }); });
     var rows = d.people.filter(function (x) { return inD(x) && match(x); });
-    document.getElementById('disc-table').innerHTML = '<thead><tr><th style="text-align:left;">Employee</th><th>Absences<br><span style="font-weight:400; font-size:11px;">12 months</span></th><th>Sundays</th><th style="text-align:left;">Warning running</th><th style="text-align:left;">Next step</th><th></th></tr></thead><tbody>' +
+    var nextText = function (x) {
+      var t = (x.todo || []).filter(function (q) { return q.kind !== 'suspended'; });
+      if (x.next && x.next.kind !== 'outcome' && x.next.kind !== 'owner') return '<strong style="color:' + DISC_STEP_COLOR_[x.next.kind] + ';">' + esc(d.labels[x.next.kind]) + '</strong><div style="font-size:11px; color:var(--text-muted);">absence ' + esc(discShortDates_(x.next.dates)) + '</div>';
+      if (t.length) return t.map(function (q) { return '<div style="font-size:12px;' + (q.kind === 'owner' || q.due ? 'font-weight:700;' : '') + '">' + esc(q.text) + '</div>'; }).join('');
+      return '<span style="color:var(--text-muted);">Nothing to do</span>';
+    };
+    document.getElementById('disc-table').innerHTML = '<thead><tr><th style="text-align:left;">Employee</th><th>Absences<br><span style="font-weight:400; font-size:11px;">12 months</span></th><th>Sundays</th><th style="text-align:left;">Warnings running</th><th style="text-align:left;">To do</th><th></th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (x) {
-        var n = x.next;
-        return '<tr><td style="text-align:left;">' + esc(x.name) + '<div style="font-size:11px; color:var(--text-muted);">' + esc(x.department) + (x.role ? ' · ' + esc(x.role) : '') + '</div></td>' +
+        var susp = (x.todo || []).some(function (q) { return q.kind === 'suspended'; });
+        return '<tr><td style="text-align:left;">' + esc(x.name) + (susp ? ' <strong style="color:var(--critical); font-size:11px;">SUSPENDED</strong>' : '') + '<div style="font-size:11px; color:var(--text-muted);">' + esc(x.department) + (x.role ? ' · ' + esc(x.role) : '') + '</div></td>' +
           '<td>' + x.absences + '</td><td>' + (x.sundays ? '<strong style="color:var(--critical);">' + x.sundays + '</strong>' : '0') + '</td>' +
-          '<td style="text-align:left; font-size:13px;">' + (x.dismissed ? '<strong>Dismissed</strong> ' + esc(x.dateDischarged) : x.level ? '<strong>' + esc(x.levelLabel) + '</strong><div style="font-size:11px; color:var(--text-muted);">until ' + esc(x.levelExpires) + '</div>' : '<span style="color:var(--text-muted);">None</span>') + '</td>' +
-          '<td style="text-align:left; font-size:13px; white-space:normal; min-width:200px;">' + (n ? '<strong style="color:' + DISC_STEP_COLOR_[n.kind] + ';">' + esc(discStepText_(x)) + '</strong>' + (n.dates ? '<div style="font-size:11px; color:var(--text-muted);">' + esc(discShortDates_(n.dates)) + '</div>' : '') : '<span style="color:var(--text-muted);">Nothing to do</span>') + '</td>' +
-          '<td><button class="btn ' + (n ? '' : 'secondary ') + 'small" type="button" data-disc-open="' + esc(x.employeeId) + '">' + (n ? 'Deal with it' : 'Open') + '</button></td></tr>';
+          '<td style="text-align:left; font-size:12px;">' + (x.dismissed ? '<strong>Dismissed</strong> ' + esc(x.dateDischarged) : (x.warnings || []).length ? x.warnings.map(function (w) { return '<div><strong>' + esc(w.label) + '</strong> · ' + esc((d.categories[w.category] || w.category).split(' ')[0]) + ' · until ' + esc(w.expires) + '</div>'; }).join('') : '<span style="color:var(--text-muted);">None</span>') + '</td>' +
+          '<td style="text-align:left; white-space:normal; min-width:200px;">' + nextText(x) + '</td>' +
+          '<td><button class="btn ' + (discKind_(x) === 'none' || discKind_(x) === 'dismissed' ? 'secondary ' : '') + 'small" type="button" data-disc-open="' + esc(x.employeeId) + '">Open</button></td></tr>';
       }).join('') : '<tr><td colspan="6" style="text-align:left;">Nobody here.</td></tr>') + '</tbody>';
     Array.prototype.forEach.call(document.querySelectorAll('[data-disc-open]'), function (b) { b.addEventListener('click', function () { openDiscPerson_(b.getAttribute('data-disc-open')); }); });
   }
   (function () {
     var dd = document.getElementById('disc-dept'); if (dd) dd.addEventListener('change', function () { discState.dept = dd.value; renderDiscipline_(); });
     var se = document.getElementById('disc-search'); if (se) se.addEventListener('input', function () { discState.search = se.value; renderDiscipline_(); });
+    var nb = document.getElementById('disc-new'); if (nb) nb.addEventListener('click', function () { discNewCase_(); });
+    var cb = document.getElementById('disc-code'); if (cb) cb.addEventListener('click', function () { discShowCode_(); });
+    var fb = document.getElementById('disc-forms'); if (fb) fb.addEventListener('click', function () { discShowForms_(); });
   })();
-  function discSave_(params, btn, okMsg, person) {
+  function discModal_(title, sub, html) {
+    document.getElementById('casual-weeks-title').textContent = title;
+    document.getElementById('casual-weeks-sub').textContent = sub;
+    document.getElementById('casual-weeks-body').innerHTML = html;
+    document.getElementById('casual-weeks-modal').classList.add('active');
+  }
+  function discShowCode_() {
+    var d = discState.data; if (!d) return;
+    var first = ['Counselling / plan', 'Verbal warning', 'Written warning', 'Final written warning', 'Disciplinary hearing'];
+    discModal_('Disciplinary code', 'The company\'s default code (no other code exists). "First offence" is the first step; a repeat of an offence in the same category while a warning runs goes one step up. Warnings: verbal ' + d.validity.verbal + ' months, written ' + d.validity.written + ' months, final written ' + d.validity.final + ' months.',
+      Object.keys(d.categories).map(function (c) {
+        return '<h3 style="font-size:14px; margin:12px 0 6px;">' + esc(d.categories[c]) + '</h3><table class="data-table"><thead><tr><th style="text-align:left;">Offence</th><th style="text-align:left;">First offence</th><th style="text-align:left;">The rule</th></tr></thead><tbody>' +
+          d.offences.filter(function (o) { return o.cat === c; }).map(function (o) { return '<tr><td style="text-align:left; white-space:normal; min-width:180px;"><strong>' + esc(o.name) + '</strong></td><td style="text-align:left; white-space:nowrap;">' + esc(first[o.start]) + '</td><td style="text-align:left; white-space:normal; font-size:12px;">' + esc(o.rule) + '</td></tr>'; }).join('') + '</tbody></table>';
+      }).join('') + '<div class="toolbar" style="margin-top:12px;"><button class="btn secondary small" type="button" id="disc-code-print">Print the code (to put up / hand out)</button></div>');
+    document.getElementById('disc-code-print').addEventListener('click', function () {
+      var html = '<div style="font-size:18px; font-weight:700;">Disciplinary code</div><p>' + esc(DISC_GUIDE_INTRO_) + '</p>' + Object.keys(d.categories).map(function (c) {
+        return '<div style="font-weight:700; margin:12px 0 4px;">' + esc(d.categories[c]) + '</div><table style="width:100%; border-collapse:collapse; font-size:11px;">' + d.offences.filter(function (o) { return o.cat === c; }).map(function (o) { return '<tr><td style="border:1px solid #999; padding:3px; width:34%;"><strong>' + esc(o.name) + '</strong></td><td style="border:1px solid #999; padding:3px; width:16%;">' + esc(first[o.start]) + '</td><td style="border:1px solid #999; padding:3px;">' + esc(o.rule) + '</td></tr>'; }).join('') + '</table>';
+      }).join('');
+      discShowDoc_('Disciplinary code', { company: d.people[0] ? d.people[0].company : 'Daily Fruit', name: '' }, html, true);
+    });
+  }
+  var DISC_GUIDE_INTRO_ = 'This code tells employees which conduct is not allowed and what will usually happen. Each case is judged on its own facts: the employee is always heard first, warnings are given in steps, and a dismissal only follows a fair hearing. A warning stays valid for its stated period and counts for similar offences only.';
+  function discShowForms_() {
+    var d = discState.data; if (!d) return;
+    var blank = { company: d.people[0] ? d.people[0].company : 'Daily Fruit', name: '', employeeNumber: '', department: '' };
+    discModal_('Blank forms', 'Forms to print and fill in by hand.', '<div style="display:grid; gap:8px;">' +
+      [['stmt', 'Employee statement', 'The employee writes their side in their own words.'], ['witness', 'Witness statement', 'For anyone who saw the incident.'], ['record', 'Hearing record (chairperson\'s notes)', 'The chair fills this in during the hearing.'], ['appealform', 'Notice of appeal', 'The employee hands this in within ' + d.appealDays + ' working days of the outcome.']].map(function (f) {
+        return '<div style="display:flex; align-items:center; gap:10px;"><button class="btn secondary small" type="button" data-disc-blank="' + f[0] + '">Print</button><div><strong>' + esc(f[1]) + '</strong><div style="font-size:12px; color:var(--text-muted);">' + esc(f[2]) + '</div></div></div>';
+      }).join('') + '</div>');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-disc-blank]'), function (b) { b.addEventListener('click', function () { discDoc_(blank, { kind: '', dates: [], issued: d.today }, b.getAttribute('data-disc-blank')); }); });
+  }
+  function discNewCase_() {
+    var d = discState.data; if (!d) return;
+    discModal_('New disciplinary case', 'Choose the employee first.', '<div class="field"><label>Employee</label><select id="disc-new-emp"><option value="">— choose —</option>' + d.staff.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + ' (' + esc(s.department) + ')</option>'; }).join('') + '</select></div><div class="toolbar"><button class="btn" type="button" id="disc-new-go">Continue</button></div>');
+    document.getElementById('disc-new-go').addEventListener('click', function () {
+      var id = document.getElementById('disc-new-emp').value; if (!id) return;
+      var s = d.staff.filter(function (q) { return q.id === id; })[0];
+      if (!d.people.some(function (p) { return p.employeeId === id; })) d.people.push({ employeeId: id, name: s.name, department: s.department, role: '', company: d.people[0] ? d.people[0].company : 'Daily Fruit', employeeNumber: '', absences: 0, sundays: 0, sundays90: 0, occasions: [], records: [], warnings: [], todo: [], next: null, _new: true });
+      openDiscPerson_(id, { newCase: true });
+    });
+  }
+  function discSave_(params, btn, okMsg, person, after) {
     var st = document.getElementById('disc-p-status'), label = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
     flashStatus(st, 'Saving…', 'save-status', 0);
     var call = params.op === 'approve' ? callApiWithOwnerUnlock : callApi;
     return call('saveDiscipline', Object.assign({ employeeId: person }, params)).then(function (res) {
       if (btn) { btn.disabled = false; btn.textContent = label; }
-      if (!res || !res.ok) { flashStatus(document.getElementById('disc-p-status'), (res && res.error) || 'Could not save', 'save-status err', 10000); return; }
+      if (!res || !res.ok) { flashStatus(document.getElementById('disc-p-status'), (res && res.error) || 'Could not save', 'save-status err', 12000); return; }
       discState.data = res; renderDiscipline_(); openDiscPerson_(person);
-      flashStatus(document.getElementById('disc-p-status'), okMsg + (res.discharged ? ': discharged in the Roster, final pay as usual' : ''), 'save-status ok', 6000);
+      flashStatus(document.getElementById('disc-p-status'), okMsg + (res.discharged ? ': discharged in the Roster, final pay as usual' : '') + (res.note ? '. ' + res.note : ''), 'save-status ok', 12000);
+      if (after) after(res);
     }).catch(function () { if (btn) { btn.disabled = false; btn.textContent = label; } flashStatus(document.getElementById('disc-p-status'), 'Network error', 'save-status err', 6000); });
   }
-  function openDiscPerson_(id) {
+  // the step form: absences (offence fixed, dates = the occasions) or any other case (offence, incident date, details)
+  function discStepFormHtml_(d, opt) {
+    var mgrOpts = '<option value="">— choose —</option>' + d.managers.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('');
+    var offSel = opt.absence ? '' : '<div class="field" style="grid-column:1/-1;"><label>Offence (from the disciplinary code)</label><select id="disc-off"><option value="">— choose —</option>' + Object.keys(d.categories).map(function (c) {
+      return '<optgroup label="' + esc(d.categories[c]) + '">' + d.offences.filter(function (o) { return o.cat === c && o.code !== 'ABS' && o.code !== 'ABSCOND'; }).map(function (o) { return '<option value="' + o.code + '"' + (opt.offence === o.code ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') + '</optgroup>';
+    }).join('') + '</select><div class="hint" id="disc-off-rule" style="font-size:12px;"></div></div>' +
+      '<div class="field"><label>Date of the incident</label><input type="date" id="disc-inc" max="' + esc(d.today) + '" value="' + esc(opt.date || '') + '"></div>' +
+      '<div class="field" style="grid-column:1/-1;"><label id="disc-details-label">What happened (when, where, what was done or said, who saw it)</label><textarea id="disc-details" rows="3" maxlength="1200" style="width:100%;">' + esc(opt.details || '') + '</textarea></div>';
+    return '<div class="wa-box" style="margin-top:14px;" id="disc-next-box">' + (opt.absence ? '<strong>Next step: ' + esc(d.labels[opt.kind]) + '</strong> for ' + esc(discShortDates_(opt.dates)) + '<div style="font-size:12px; margin-top:4px;">' + esc(opt.why) + '</div>' : '<strong id="disc-next-title">' + (opt.caseNo ? 'Next step in case ' + esc(opt.caseNo) : 'New case') + '</strong><div style="font-size:12px; margin-top:4px;" id="disc-next-why">Choose the offence and the incident date to see the next step.</div>') +
+      '<div style="font-size:12px; margin-top:6px;"><strong>Before any warning:</strong> meet the employee, tell them what they are accused of and ask for their side. Write down what they say. Check whether there is a good reason (a sick note, an emergency, an instruction they did not get).</div></div>' +
+      '<div style="margin-top:10px; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;">' + offSel +
+      '<div class="field"><label>Step</label><select id="disc-kind"></select></div>' +
+      '<div class="field"><label>Date of this step</label><input type="date" id="disc-issued" value="' + esc(d.today) + '" max="' + esc(d.today) + '"></div>' +
+      '<div class="field"><label id="disc-by-label">Manager dealing with it</label><select id="disc-by">' + mgrOpts + '</select></div>' +
+      '<div class="field" data-disc-f="side" style="grid-column:1/-1;"><label>Employee\'s explanation (what they said)</label><textarea id="disc-side" rows="2" maxlength="600" style="width:100%;"></textarea></div>' +
+      '<div class="field" data-disc-f="sign"><label>Employee signed?</label><select id="disc-signed"><option value="">— choose —</option><option value="yes">Yes, signed</option><option value="refused">Refused to sign</option></select></div>' +
+      '<div class="field" data-disc-f="witness"><label>Witness (refused to sign)</label><input type="text" id="disc-witness" maxlength="80"></div>' +
+      '<div class="field" data-disc-f="return"><label>Must return or contact us by</label><input type="date" id="disc-return"></div>' +
+      '<div class="field" data-disc-f="susp" style="grid-column:1/-1;"><label>Why must the employee stay away while it is investigated?</label><input type="text" id="disc-susp-why" maxlength="400" placeholder="e.g. could influence witnesses or tamper with evidence; danger to people or property"></div>' +
+      '<div class="field" data-disc-f="susp"><label>Suspended until (optional; usually the hearing)</label><input type="date" id="disc-susp-to"></div>' +
+      '<div class="field" data-disc-f="hearing"><label id="disc-at-label">Hearing date and time (at least 48 h after the notice)</label><input type="datetime-local" id="disc-at"></div>' +
+      '<div class="field" data-disc-f="hearing"><label>Venue</label><input type="text" id="disc-venue" maxlength="120" placeholder="e.g. Boardroom, Veg factory"></div>' +
+      '<div class="field" data-disc-f="hearing"><label>Chairperson (a manager not involved)</label><select id="disc-chair">' + mgrOpts + '</select></div>' +
+      '<div class="field" data-disc-f="hearing" style="grid-column:1/-1;"><label id="disc-charge-label">Charge(s) on the charge sheet (one per line; filled in from the offence, change as needed)</label><textarea id="disc-charge" rows="3" maxlength="2000" style="width:100%;"></textarea></div>' +
+      '<div class="field" data-disc-f="pip" style="grid-column:1/-1;"><label>Help, training and guidance the company will give</label><textarea id="disc-support" rows="2" maxlength="1200" style="width:100%;"></textarea></div>' +
+      '<div class="field" data-disc-f="pip"><label>Review date</label><input type="date" id="disc-review"></div>' +
+      '<div class="field" data-disc-f="reason" style="grid-column:1/-1;"><label>Why a different step than the next one?</label><input type="text" id="disc-reason" maxlength="300"></div>' +
+      '</div><div class="hint" id="disc-save-hint" style="font-size:12px; margin:8px 0 0;"></div><div class="toolbar"><button class="btn secondary" type="button" id="disc-preview">Print letter to sign</button><button class="btn secondary" type="button" id="disc-preview2" style="display:none;">Print the charge sheet</button><button class="btn" type="button" id="disc-save">Save</button></div>';
+  }
+  function discStepFormWire_(d, x, opt) {
+    var kSel = document.getElementById('disc-kind'), suggested = opt.absence ? opt.kind : '';
+    var offCode = function () { return opt.absence ? opt.offence : (document.getElementById('disc-off').value || ''); };
+    var datesNow = function () { return opt.absence ? opt.dates : (document.getElementById('disc-inc').value ? [document.getElementById('disc-inc').value] : []); };
+    var kindsFor = function (code) {
+      var o = discOff_(code);
+      if (!code) return [];
+      if (o.cat === 'incapacity') return code === 'POORPERF' ? ['counsel', 'pip', 'enquiry', 'suspension'] : ['counsel', 'enquiry'];
+      return (code === 'ABS' || code === 'ABSCOND' ? ['counsel', 'verbal', 'written', 'final', 'abscond', 'suspension', 'hearing'] : ['counsel', 'verbal', 'written', 'final', 'suspension', 'hearing']);
+    };
+    var fillKinds = function () {
+      var ks = kindsFor(offCode()), cur = kSel.value;
+      kSel.innerHTML = ks.length ? ks.map(function (k) { return '<option value="' + k + '"' + (k === (cur && ks.indexOf(cur) !== -1 && cur !== suggested ? cur : suggested) ? ' selected' : '') + '>' + esc(d.labels[k]) + (k === suggested ? ' (next step)' : '') + '</option>'; }).join('') : '<option value="">— choose the offence —</option>';
+      if (suggested && ks.indexOf(suggested) !== -1) kSel.value = suggested;
+      showF();
+    };
+    var defaultCharge = function () {
+      var o = discOff_(offCode()), ds = datesNow(), det = opt.absence ? '' : document.getElementById('disc-details').value.trim();
+      if (!o.code) return '';
+      if (o.code === 'ABS' || o.code === 'ABSCOND') return 'Unauthorised absence from work on ' + ds.join(', ') + ' (' + ds.length + ' work day' + (ds.length === 1 ? '' : 's') + '), without permission and without notifying your manager' + (ds.length >= d.seriousDays ? ', amounting to possible abscondment' : '') + '.';
+      return o.name + ': on ' + ds.join(', ') + ' you allegedly ' + (det || '...') + (/[.!?]$/.test(det) ? '' : '.');
+    };
+    var chargeTouched = false;
+    var showF = function () {
+      var k = kSel.value, warn = ['verbal', 'written', 'final'].indexOf(k) !== -1, enq = k === 'enquiry';
+      var vis = { side: warn || k === 'counsel' || k === 'pip', sign: warn, witness: warn && document.getElementById('disc-signed').value === 'refused', 'return': k === 'abscond', susp: k === 'suspension', hearing: k === 'hearing' || enq, pip: k === 'pip', reason: !!suggested && k !== suggested && k !== 'suspension' };
+      Array.prototype.forEach.call(document.querySelectorAll('[data-disc-f]'), function (el) { el.style.display = vis[el.getAttribute('data-disc-f')] ? '' : 'none'; });
+      document.getElementById('disc-by-label').textContent = k === 'hearing' || enq ? 'Manager bringing the case (initiator)' : k === 'abscond' || k === 'suspension' ? 'Manager sending the letter' : 'Manager dealing with it';
+      document.getElementById('disc-at-label').textContent = enq ? 'Meeting date and time (at least 48 h after the invitation)' : 'Hearing date and time (at least 48 h after the notice)';
+      document.getElementById('disc-charge-label').textContent = enq ? 'Purpose of the enquiry (what will be discussed)' : 'Charge(s) on the charge sheet (one per line; filled in from the offence, change as needed)';
+      var dl = document.getElementById('disc-details-label'); if (dl) dl.textContent = k === 'pip' ? 'The work standard expected, and where the employee falls short' : discOff_(offCode()).cat === 'incapacity' ? 'The problem (what the illness / performance issue is and how it affects the work)' : 'What happened (when, where, what was done or said, who saw it)';
+      if ((k === 'hearing' || enq) && !chargeTouched) document.getElementById('disc-charge').value = enq ? 'To discuss ' + (offCode() === 'ILLHEALTH' ? 'your health and how it affects your work, what can be done to help, and whether you can continue in your job or in other work.' : 'your work performance since the improvement plan, the reasons, and whether you can meet the standard or do other work.') : defaultCharge();
+      document.getElementById('disc-preview').textContent = k === 'hearing' ? 'Print the notice' : enq ? 'Print the invitation' : k === 'counsel' ? 'Print the record' : k === 'suspension' ? 'Print the suspension letter' : k === 'pip' ? 'Print the plan' : 'Print letter to sign';
+      document.getElementById('disc-preview2').style.display = k === 'hearing' ? '' : 'none';
+      document.getElementById('disc-save-hint').innerHTML = warn ? '<strong>1.</strong> Fill in, then <strong>Print letter to sign</strong>. <strong>2.</strong> Read it to the employee in a language they understand; you both sign (or a witness if they refuse). <strong>3.</strong> Choose Signed / Refused and <strong>Save</strong>. Valid for ' + d.validity[k] + ' months.'
+        : k === 'hearing' ? 'Print the <strong>charge sheet</strong> and the <strong>notice</strong>, hand both to the employee at least 48 hours before the hearing (they sign for receipt), then Save. The employee may bring a fellow employee or shop steward and ask for an interpreter.'
+        : enq ? 'Print the invitation, give it to the employee at least 48 hours before the meeting, then Save. Ask for medical information (with their consent) where it is about health.'
+        : k === 'suspension' ? 'Only for serious allegations where the employee\'s presence could harm the investigation or people. Always on full pay; it is not a punishment. Hold the hearing soon.'
+        : k === 'pip' ? 'Agree the plan with the employee, print it, both sign, then Save. Review it on the review date.'
+        : k === 'abscond' ? 'Print the letter, send / hand it to the employee (also by WhatsApp / SMS and to their home address), then Save.' : 'Print the record if you want it signed, then Save.';
+    };
+    var suggest = function () {
+      if (opt.absence) return;
+      var code = offCode(), dt = (datesNow()[0] || ''), o = discOff_(code);
+      document.getElementById('disc-off-rule').textContent = code ? 'Rule: ' + o.rule : '';
+      if (!code || !dt) { suggested = ''; fillKinds(); return; }
+      document.getElementById('disc-next-why').textContent = 'Working out the next step…';
+      callApi('getDisciplineSuggest', { employeeId: x.employeeId, offence: code, date: dt }).then(function (res) {
+        if (!res || !res.ok) { document.getElementById('disc-next-why').textContent = (res && res.error) || ''; return; }
+        suggested = res.kind; document.getElementById('disc-next-title').textContent = 'Next step: ' + d.labels[res.kind]; document.getElementById('disc-next-why').textContent = res.why; fillKinds();
+      });
+    };
+    kSel.addEventListener('change', showF); document.getElementById('disc-signed').addEventListener('change', showF);
+    document.getElementById('disc-charge').addEventListener('input', function () { chargeTouched = true; });
+    if (!opt.absence) { document.getElementById('disc-off').addEventListener('change', suggest); document.getElementById('disc-inc').addEventListener('change', suggest); document.getElementById('disc-details').addEventListener('input', function () { if (!chargeTouched) showF(); }); }
+    fillKinds(); suggest();
+    var values = function () {
+      return { op: 'record', kind: kSel.value, offence: offCode(), dates: datesNow().join(','), details: opt.absence ? '' : document.getElementById('disc-details').value, caseNo: opt.caseNo || '',
+        issued: document.getElementById('disc-issued').value, issuedBy: document.getElementById('disc-by').value, employeeSide: document.getElementById('disc-side').value,
+        signed: document.getElementById('disc-signed').value, witness: document.getElementById('disc-witness').value, returnBy: document.getElementById('disc-return').value,
+        suspendWhy: document.getElementById('disc-susp-why').value, suspendTo: document.getElementById('disc-susp-to').value,
+        hearingAt: document.getElementById('disc-at').value, venue: document.getElementById('disc-venue').value, chair: document.getElementById('disc-chair').value,
+        charge: document.getElementById('disc-charge').value, support: document.getElementById('disc-support').value, reviewOn: document.getElementById('disc-review').value, reason: document.getElementById('disc-reason').value };
+    };
+    document.getElementById('disc-save').addEventListener('click', function () { discSave_(values(), this, 'Saved', x.employeeId); });
+    var preview = function (which) {
+      var v = values(), st = document.getElementById('disc-p-status'), k = v.kind, warn = ['verbal', 'written', 'final'].indexOf(k) !== -1;
+      var err = !v.offence ? 'Choose the offence first.' : !v.dates ? 'Give the incident date first.' : !v.issuedBy ? 'Choose the manager first: their name goes on the letter.'
+        : ((warn || k === 'counsel') && v.employeeSide.trim().length < 5) ? 'Write down the employee\'s explanation first: it goes on the letter.'
+        : ((k === 'hearing' || k === 'enquiry') && (!v.hearingAt || !v.venue.trim() || !v.chair)) ? 'Fill in the date, venue and chair first.'
+        : (k === 'abscond' && !v.returnBy) ? 'Give the date they must return by first.' : (k === 'suspension' && v.suspendWhy.trim().length < 10) ? 'Say why they must stay away first.'
+        : (k === 'pip' && (!v.reviewOn || v.support.trim().length < 10)) ? 'Fill in the help you will give and the review date first.' : '';
+      if (err) { flashStatus(st, err, 'save-status err', 6000); return; }
+      var exp = '';
+      if (warn) { var t = new Date(v.issued + 'T00:00:00Z'), m0 = t.getUTCMonth() + d.validity[k], y = t.getUTCFullYear() + Math.floor(m0 / 12), mm = m0 % 12, dim = new Date(Date.UTC(y, mm + 1, 0)).getUTCDate();
+        exp = new Date(Date.UTC(y, mm, Math.min(t.getUTCDate(), dim)) - 86400000).toISOString().slice(0, 10); }
+      var o = discOff_(v.offence);
+      discDoc_(x, { kind: k, dates: v.dates.split(','), issued: v.issued, expires: exp, employeeSide: v.employeeSide, issuedBy: v.issuedBy, signed: '', witness: '', caseNo: opt.caseNo || '(new case)',
+        hearingAt: k === 'abscond' ? v.returnBy : v.hearingAt, venue: v.venue, chair: v.chair, charge: k === 'suspension' ? v.suspendWhy : k === 'pip' ? v.support : v.charge, suspendTo: v.suspendTo, reviewOn: v.reviewOn,
+        offence: o.code, offenceName: o.name, rule: o.rule, category: o.cat, details: v.details }, which);
+    };
+    document.getElementById('disc-preview').addEventListener('click', function () { preview('main'); });
+    document.getElementById('disc-preview2').addEventListener('click', function () { preview('charge'); });
+  }
+  function openDiscPerson_(id, o2) {
     var d = discState.data, x = d.people.filter(function (p) { return p.employeeId === id; })[0]; if (!x) return;
-    var mgrOpts = function (sel) { return '<option value="">— choose —</option>' + d.managers.map(function (m) { return '<option' + (m === sel ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join(''); };
-    document.getElementById('casual-weeks-title').textContent = 'Absenteeism — ' + x.name;
-    document.getElementById('casual-weeks-sub').textContent = x.department + (x.role ? ' · ' + x.role : '') + ' · ' + x.absences + ' confirmed absence' + (x.absences === 1 ? '' : 's') + ' in 12 months' + (x.sundays ? ' (' + x.sundays + ' on a Sunday)' : '') + (x.level ? ' · ' + x.levelLabel + ' running until ' + x.levelExpires : '');
-    var h = '<div class="toolbar" style="margin:0 0 6px;"><span class="save-status" id="disc-p-status"></span></div>';
-    // occasions
-    h += '<h3 style="font-size:14px; margin:4px 0 6px;">Absences (confirmed in Absent Management)</h3><table class="data-table"><thead><tr><th style="text-align:left;">Occasion</th><th>Days</th><th style="text-align:left;">Dealt with</th></tr></thead><tbody>' +
-      (x.occasions.length ? x.occasions.map(function (o) {
+    o2 = o2 || {};
+    var mgrOpts = function () { return '<option value="">— choose —</option>' + d.managers.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join(''); };
+    var h = '<div class="toolbar" style="margin:0 0 6px;"><span class="save-status" id="disc-p-status"></span>' + (x.dismissed ? '' : '<button class="btn secondary small" type="button" id="disc-p-new" style="margin-left:auto;">+ New case for ' + esc(x.name.split(' ')[0]) + '</button>') + '</div>';
+    // to do
+    var todo = (x.todo || []);
+    if (todo.length) h += '<div class="wa-box warn" style="margin:0 0 10px;"><strong>To do:</strong> ' + todo.map(function (t) { return esc(t.text); }).join(' · ') + '</div>';
+    // absences
+    if (x.occasions.length) h += '<h3 style="font-size:14px; margin:4px 0 6px;">Absences (confirmed in Absent Management)</h3><table class="data-table"><thead><tr><th style="text-align:left;">Occasion</th><th>Days</th><th style="text-align:left;">Dealt with</th></tr></thead><tbody>' +
+      x.occasions.map(function (o) {
         var recs = x.records.filter(function (r) { return o.handledBy.indexOf(r.id) !== -1; });
         return '<tr><td style="text-align:left;">' + esc(discShortDates_(o.dates)) + (o.sundays ? ' <strong style="color:var(--critical); font-size:11px;">SUNDAY</strong>' : '') + '</td><td>' + o.days + '</td><td style="text-align:left; font-size:13px;">' +
-          (recs.length ? recs.map(function (r) { return esc(r.label); }).join(', ') + (o.letter ? ' <span style="color:var(--critical);">(hearing still needed)</span>' : '') : o.stale ? '<span style="color:var(--text-muted);" title="Discipline must follow promptly; this is over ' + d.staleDays + ' days old">Not dealt with (too old for a warning now)</span>' : '<strong style="color:var(--critical);">Action needed</strong>') + '</td></tr>';
-      }).join('') : '<tr><td colspan="3" style="text-align:left;">No confirmed absences.</td></tr>') + '</tbody></table>';
-    // next step form
-    var n = x.next;
-    if (!x.dismissed && n && n.kind !== 'outcome' && n.kind !== 'owner') {
-      var kinds = ['counsel', 'verbal', 'written', 'final', 'abscond', 'hearing'];
-      h += '<div class="wa-box" style="margin-top:14px;"><strong>Next step: ' + esc(d.labels[n.kind]) + '</strong> for ' + esc(discShortDates_(n.dates)) + '<div style="font-size:12px; margin-top:4px;">' + esc(n.why) + '</div>' +
-        '<div style="font-size:12px; margin-top:6px;"><strong>Before any warning:</strong> meet the employee, tell them which days they were absent without permission, and ask why. Write down what they say. If they bring a sick note or proof of leave, do not warn them: add the leave in Absent Management instead.</div></div>' +
-        '<div class="form-grid" style="margin-top:10px; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;">' +
-        '<div class="field"><label>Step</label><select id="disc-kind">' + kinds.map(function (k) { return '<option value="' + k + '"' + (k === n.kind ? ' selected' : '') + '>' + esc(d.labels[k]) + (k === n.kind ? ' (next step)' : '') + '</option>'; }).join('') + '</select></div>' +
-        '<div class="field"><label>Date</label><input type="date" id="disc-issued" value="' + esc(d.today) + '" max="' + esc(d.today) + '"></div>' +
-        '<div class="field"><label id="disc-by-label">Manager dealing with it</label><select id="disc-by">' + mgrOpts('') + '</select></div>' +
-        '<div class="field" data-disc-f="side" style="grid-column:1/-1;"><label>Employee\'s explanation (what they said)</label><textarea id="disc-side" rows="2" maxlength="600" style="width:100%;"></textarea></div>' +
-        '<div class="field" data-disc-f="sign"><label>Employee signed?</label><select id="disc-signed"><option value="">— choose —</option><option value="yes">Yes, signed</option><option value="refused">Refused to sign</option></select></div>' +
-        '<div class="field" data-disc-f="witness"><label>Witness (refused to sign)</label><input type="text" id="disc-witness" maxlength="80"></div>' +
-        '<div class="field" data-disc-f="return"><label>Must return or contact us by</label><input type="date" id="disc-return"></div>' +
-        '<div class="field" data-disc-f="hearing"><label>Hearing date and time (at least 48 h after the notice)</label><input type="datetime-local" id="disc-at"></div>' +
-        '<div class="field" data-disc-f="hearing"><label>Venue</label><input type="text" id="disc-venue" maxlength="120" placeholder="e.g. Boardroom, Veg factory"></div>' +
-        '<div class="field" data-disc-f="hearing"><label>Chairperson (a manager not involved)</label><select id="disc-chair">' + mgrOpts('') + '</select></div>' +
-        '<div class="field" data-disc-f="reason" style="grid-column:1/-1;"><label>Why a different step than the next one?</label><input type="text" id="disc-reason" maxlength="300"></div>' +
-        '</div><div class="hint" id="disc-save-hint" style="font-size:12px; margin:8px 0 0;"></div><div class="toolbar"><button class="btn secondary" type="button" id="disc-preview">Print letter to sign</button><button class="btn" type="button" id="disc-save">Save</button></div>';
-    }
-    // records
-    h += '<h3 style="font-size:14px; margin:16px 0 6px;">Steps taken</h3>' + (x.records.length ? '<table class="data-table"><thead><tr><th style="text-align:left;">Step</th><th style="text-align:left;">For</th><th style="text-align:left;">Details</th><th></th></tr></thead><tbody>' + x.records.map(function (r) {
-      var det = r.kind === 'hearing' ? 'Notice ' + esc(r.issued) + ', hearing ' + esc(r.hearingAt.replace('T', ' ')) + ', chair ' + esc(r.chair) + (r.outcome ? '<br>Outcome: <strong>' + esc({ not_guilty: 'Not guilty', written: 'Written warning', final: 'Final written warning', dismiss: 'Dismissal' }[r.outcome] || r.outcome) + '</strong> (' + esc(r.heldOn) + ')' : '') + (r.status === 'pending_owner' ? '<br><strong style="color:var(--brand);">Waiting for the Owner</strong>' : r.status === 'dismissed' ? '<br><strong>Dismissed</strong>' : '')
-        : r.kind === 'abscond' ? 'Sent ' + esc(r.issued) + ', return by ' + esc(r.hearingAt)
-        : esc(r.issued) + (r.expires ? ' – ' + esc(r.expires) : '') + ' by ' + esc(r.issuedBy) + (r.signed === 'refused' ? ', refused to sign (witness ' + esc(r.witness) + ')' : '');
-      return '<tr' + (r.status === 'withdrawn' ? ' style="opacity:.55;"' : '') + '><td style="text-align:left;"><strong>' + esc(r.label) + '</strong>' + (r.status === 'withdrawn' ? '<div style="font-size:11px;">Withdrawn: ' + esc(r.reason) + '</div>' : '') + '</td><td style="text-align:left; font-size:12px;">' + esc(discShortDates_(r.dates)) + '</td><td style="text-align:left; font-size:12px; white-space:normal;">' + det + '</td>' +
-        '<td style="white-space:nowrap;">' + (r.status !== 'withdrawn' ? '<button class="btn secondary small" type="button" data-disc-letter="' + esc(r.id) + '">Letter</button>' + (r.kind === 'hearing' && r.outcome && r.status !== 'pending_owner' ? ' <button class="btn secondary small" type="button" data-disc-letter="' + esc(r.id) + '" data-disc-oc="1">Outcome letter</button>' : '') + (r.status !== 'dismissed' && !x.dismissed ? ' <button class="btn secondary small" type="button" data-disc-wd="' + esc(r.id) + '">Withdraw</button>' : '') : '') + '</td></tr>';
-    }).join('') + '</tbody></table>' : '<p class="hint">Nothing recorded yet.</p>');
-    // hearing outcome / owner approval
-    var hr0 = x.records.filter(function (r) { return r.kind === 'hearing' && (r.status === 'notice' || r.status === 'pending_owner'); })[0];
+          (recs.length ? recs.map(function (r) { return esc(r.label) + ' (' + esc(r.caseNo) + ')'; }).join(', ') + (o.letter ? ' <span style="color:var(--critical);">(hearing still needed)</span>' : '') : o.stale ? '<span style="color:var(--text-muted);">Not dealt with (too old for a warning now)</span>' : '<strong style="color:var(--critical);">Action needed</strong>') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    var n = x.next, formOpt = null;
+    if (!x.dismissed && n && n.kind !== 'outcome' && n.kind !== 'owner' && !o2.newCase && !o2.caseNo) formOpt = { absence: true, kind: n.kind, dates: n.dates, why: n.why, offence: n.offence || 'ABS' };
+    if (!x.dismissed && (o2.newCase || o2.caseNo) && !(n && (n.kind === 'outcome' || n.kind === 'owner'))) formOpt = { absence: false, caseNo: o2.caseNo || '', offence: o2.offence || '', date: o2.date || '', details: o2.details || '' };
+    if (formOpt) h += discStepFormHtml_(d, formOpt);
+    // open hearing / enquiry outcome
+    var hr0 = x.records.filter(function (r) { return (r.kind === 'hearing' || r.kind === 'enquiry') && (r.status === 'notice' || r.status === 'pending_owner'); })[0];
     if (hr0 && hr0.status === 'notice') {
-      h += '<div class="wa-box" style="margin-top:14px;"><strong>Record the hearing outcome</strong> (hearing ' + esc(hr0.hearingAt.replace('T', ' ')) + ', chair ' + esc(hr0.chair) + '). The chair decides after hearing both sides; if the employee did not come without a good reason, the hearing may go ahead without them.</div>' +
+      var ocs = hr0.kind === 'enquiry' ? ['no_action', 'adjust', 'dismiss'] : ['not_guilty', 'counsel', 'written', 'final', 'dismiss'];
+      h += '<div class="wa-box" style="margin-top:14px;"><strong>Record the outcome</strong> of the ' + (hr0.kind === 'enquiry' ? 'incapacity enquiry' : 'hearing') + ' (case ' + esc(hr0.caseNo) + ', ' + esc(hr0.hearingAt.replace('T', ' ')) + ', chair ' + esc(hr0.chair) + '). The chair decides after hearing both sides' + (hr0.kind === 'enquiry' ? ' and considering other work, adjustments or more time' : '; if the employee did not come without a good reason, it may go ahead without them') + '. Print the <strong>hearing record</strong> for the chair\'s notes.</div>' +
         '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:8px;">' +
         '<div class="field"><label>Held on</label><input type="date" id="disc-held" value="' + esc(hr0.hearingAt.slice(0, 10) <= d.today ? hr0.hearingAt.slice(0, 10) : d.today) + '" max="' + esc(d.today) + '"></div>' +
         '<div class="field"><label>Employee attended?</label><select id="disc-att"><option value="">— choose —</option><option value="yes">Yes</option><option value="no">No</option></select></div>' +
-        '<div class="field"><label>Outcome</label><select id="disc-oc"><option value="">— choose —</option><option value="not_guilty">Not guilty</option><option value="written">Written warning</option><option value="final">Final written warning</option><option value="dismiss">Dismissal (Owner approves)</option></select></div>' +
-        '<div class="field" style="grid-column:1/-1;"><label>Chair\'s findings: what was decided and why</label><textarea id="disc-find" rows="3" maxlength="1200" style="width:100%;"></textarea></div>' +
+        '<div class="field"><label>Outcome</label><select id="disc-oc"><option value="">— choose —</option>' + ocs.map(function (k) { return '<option value="' + k + '">' + esc(DISC_OUTCOME_[k] + (k === 'dismiss' ? ' (Owner approves)' : '')) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field" style="grid-column:1/-1;"><label>Chair\'s findings: what was proven, mitigating / aggravating factors, and why this outcome</label><textarea id="disc-find" rows="3" maxlength="2000" style="width:100%;"></textarea></div>' +
         '<div class="field" style="grid-column:1/-1;"><label>Reason (needed for dismissal without a final warning running)</label><input type="text" id="disc-oc-reason" maxlength="300"></div>' +
-        '</div><div class="toolbar"><button class="btn" type="button" id="disc-oc-save">Save outcome</button></div>';
+        '</div><div class="toolbar"><button class="btn secondary" type="button" data-disc-doc="' + esc(hr0.id) + '" data-disc-which="record">Print hearing record</button><button class="btn" type="button" id="disc-oc-save">Save outcome</button></div>';
     }
     if (hr0 && hr0.status === 'pending_owner') {
-      h += '<div class="wa-box warn" style="margin-top:14px;"><strong>Dismissal waiting for the Owner.</strong> Findings: ' + esc(hr0.findings) + '</div>' +
+      var apOpen = x.records.some(function (r) { return r.kind === 'appeal' && r.appealOf === hr0.id && r.status === 'lodged'; });
+      h += '<div class="wa-box warn" style="margin-top:14px;"><strong>Dismissal waiting for the Owner</strong> (case ' + esc(hr0.caseNo) + '). Findings: ' + esc(hr0.findings) + (apOpen ? '<br><strong>An appeal is open: decide it first.</strong>' : '') + '</div>' +
         (d.isOwner ? '<div class="toolbar" style="margin-top:8px;"><label style="font-size:13px;">Last day of work <input type="date" id="disc-last" value="' + esc(hr0.heldOn) + '"></label>' +
-          '<button class="btn" type="button" id="disc-approve">Approve dismissal</button><button class="btn secondary" type="button" id="disc-to-final">Change to final written warning</button></div>' +
+          '<button class="btn" type="button" id="disc-approve">Approve dismissal</button>' + (hr0.kind === 'hearing' ? '<button class="btn secondary" type="button" id="disc-to-final">Change to final written warning</button>' : '') + '</div>' +
           '<div class="hint" style="font-size:12px;">Approving discharges ' + esc(x.name) + ' through the normal Discharge (final pay as usual). Then give them the outcome letter.</div>' : '<p class="hint">Only the Owner can approve it.</p>');
     }
-    document.getElementById('casual-weeks-body').innerHTML = h;
-    document.getElementById('casual-weeks-modal').classList.add('active');
-    // form behaviour
-    var kSel = document.getElementById('disc-kind');
-    if (kSel) {
-      var showF = function () {
-        var k = kSel.value, warn = ['verbal', 'written', 'final'].indexOf(k) !== -1;
-        var vis = { side: warn || k === 'counsel', sign: warn, witness: warn && document.getElementById('disc-signed').value === 'refused', 'return': k === 'abscond', hearing: k === 'hearing', reason: k !== n.kind };
-        Array.prototype.forEach.call(document.querySelectorAll('[data-disc-f]'), function (el) { el.style.display = vis[el.getAttribute('data-disc-f')] ? '' : 'none'; });
-        document.getElementById('disc-by-label').textContent = k === 'hearing' ? 'Manager bringing the charge' : k === 'abscond' ? 'Manager sending the letter' : 'Manager dealing with it';
-        document.getElementById('disc-preview').textContent = k === 'hearing' ? 'Print the notice' : k === 'counsel' ? 'Print the record' : 'Print letter to sign';
-        document.getElementById('disc-save-hint').innerHTML = warn ? '<strong>1.</strong> Fill in the explanation and manager, then <strong>Print letter to sign</strong> (Download PDF). <strong>2.</strong> Read it to the employee in a language they understand; you both sign (or a witness signs if they refuse). <strong>3.</strong> Choose Signed / Refused and <strong>Save</strong>. Valid for ' + d.validity[k] + ' months.'
-          : k === 'hearing' ? 'Print the notice, hand it to the employee at least 48 hours before the hearing, then Save.' : k === 'abscond' ? 'Print the letter, send / hand it to the employee, then Save.' : 'Print the record if you want it signed, then Save.';
-      };
-      kSel.addEventListener('change', showF); document.getElementById('disc-signed').addEventListener('change', showF); showF();
-      document.getElementById('disc-save').addEventListener('click', function () {
-        var k = kSel.value, at = document.getElementById('disc-at').value;
-        discSave_({ op: 'record', kind: k, dates: n.dates.join(','), issued: document.getElementById('disc-issued').value, issuedBy: document.getElementById('disc-by').value,
-          employeeSide: document.getElementById('disc-side').value, signed: document.getElementById('disc-signed').value, witness: document.getElementById('disc-witness').value,
-          returnBy: document.getElementById('disc-return').value, hearingAt: at, venue: document.getElementById('disc-venue').value, chair: document.getElementById('disc-chair').value,
-          reason: document.getElementById('disc-reason').value }, this, 'Saved', x.employeeId);
-      });
-      // §174a the letter is printed and signed BEFORE the step is saved (Shane, 29 Nov: "when can I download the pdf")
-      document.getElementById('disc-preview').addEventListener('click', function () {
-        var k = kSel.value, iss = document.getElementById('disc-issued').value || d.today, by = document.getElementById('disc-by').value;
-        var side = document.getElementById('disc-side').value.trim(), warn = ['verbal', 'written', 'final'].indexOf(k) !== -1, st = document.getElementById('disc-p-status');
-        if (!by) { flashStatus(st, 'Choose the manager first: their name goes on the letter.', 'save-status err', 6000); return; }
-        if ((warn || k === 'counsel') && side.length < 5) { flashStatus(st, 'Write down the employee\'s explanation first: it goes on the letter.', 'save-status err', 6000); return; }
-        var at = document.getElementById('disc-at').value;
-        if (k === 'hearing' && (!at || !document.getElementById('disc-venue').value.trim() || !document.getElementById('disc-chair').value)) { flashStatus(st, 'Fill in the hearing date, venue and chair first.', 'save-status err', 6000); return; }
-        if (k === 'abscond' && !document.getElementById('disc-return').value) { flashStatus(st, 'Give the date they must return by first.', 'save-status err', 6000); return; }
-        var exp = '';
-        if (warn) { var t = new Date(iss + 'T00:00:00Z'), m0 = t.getUTCMonth() + d.validity[k], y = t.getUTCFullYear() + Math.floor(m0 / 12), mm = m0 % 12, dim = new Date(Date.UTC(y, mm + 1, 0)).getUTCDate();
-          var e1 = new Date(Date.UTC(y, mm, Math.min(t.getUTCDate(), dim)) - 86400000); exp = e1.toISOString().slice(0, 10); }
-        var nd = n.dates;
-        discLetter_(x, { kind: k, dates: nd, issued: iss, expires: exp, employeeSide: side, issuedBy: by, signed: '', witness: '',
-          hearingAt: k === 'hearing' ? at : document.getElementById('disc-return').value, venue: document.getElementById('disc-venue').value.trim(), chair: document.getElementById('disc-chair').value,
-          charge: 'Unauthorised absence from work on ' + nd.join(', ') + ' (' + nd.length + ' work day' + (nd.length === 1 ? '' : 's') + '), without permission and without notifying your manager' + (nd.length >= d.seriousDays ? ', amounting to possible abscondment' : '') + '.' }, false);
-      });
+    // open appeal
+    var ap = x.records.filter(function (r) { return r.kind === 'appeal' && r.status === 'lodged'; })[0];
+    if (ap) {
+      h += '<div class="wa-box" style="margin-top:14px;"><strong>Decide the appeal</strong> (case ' + esc(ap.caseNo) + ', lodged ' + esc(ap.issued) + ', decided by ' + esc(ap.chair) + '). Grounds: ' + esc(ap.employeeSide) + '</div>' +
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:8px;">' +
+        '<div class="field"><label>Result</label><select id="disc-ap-res"><option value="">— choose —</option><option value="dismissed">Appeal dismissed: the sanction stands</option><option value="reduced">Sanction reduced</option><option value="upheld">Appeal upheld: sanction set aside</option></select></div>' +
+        '<div class="field"><label>Reduced to</label><select id="disc-ap-san"><option value="">—</option><option value="counsel">Counselling</option><option value="verbal">Verbal warning</option><option value="written">Written warning</option><option value="final">Final written warning</option></select></div>' +
+        '<div class="field" style="grid-column:1/-1;"><label>Reasons for the appeal decision</label><textarea id="disc-ap-find" rows="3" maxlength="2000" style="width:100%;"></textarea></div>' +
+        '</div><div class="toolbar"><button class="btn" type="button" id="disc-ap-save">Save appeal decision</button></div>';
     }
+    // plan review
+    var pip = x.records.filter(function (r) { return r.kind === 'pip' && r.status === 'active'; })[0];
+    if (pip) {
+      h += '<div class="wa-box" style="margin-top:14px;"><strong>Improvement plan review</strong> (case ' + esc(pip.caseNo) + ', review on ' + esc(pip.reviewOn) + ')</div>' +
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:8px;">' +
+        '<div class="field"><label>Result</label><select id="disc-rv-res"><option value="">— choose —</option><option value="met">Standard met: plan closed</option><option value="extend">Some progress: extend the plan</option><option value="not_met">Not met: incapacity enquiry next</option></select></div>' +
+        '<div class="field"><label>New review date (extend)</label><input type="date" id="disc-rv-date"></div>' +
+        '<div class="field" style="grid-column:1/-1;"><label>How the employee did against the plan</label><textarea id="disc-rv-find" rows="2" maxlength="1200" style="width:100%;"></textarea></div>' +
+        '</div><div class="toolbar"><button class="btn" type="button" id="disc-rv-save">Save review</button></div>';
+    }
+    // steps taken, by case
+    var cases = {}, order = [];
+    x.records.forEach(function (r) { var k = r.caseNo || '—'; if (!cases[k]) { cases[k] = []; order.push(k); } cases[k].push(r); });
+    h += '<h3 style="font-size:14px; margin:16px 0 6px;">Cases and steps</h3>' + (order.length ? order.map(function (cn) {
+      var rs = cases[cn], first = rs[rs.length - 1];
+      return '<div style="border:1px solid var(--gridline); border-radius:8px; padding:8px 10px; margin-bottom:8px;"><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong>' + esc(cn) + '</strong><span style="font-size:12px; color:var(--text-muted);">' + esc(first.offenceName || first.offence) + '</span>' +
+        (!x.dismissed && cn !== '—' ? '<button class="btn secondary small" type="button" data-disc-cont="' + esc(cn) + '" style="margin-left:auto;">Next step in this case</button>' : '') + '</div>' +
+        '<table class="data-table" style="margin-top:6px;"><tbody>' + rs.map(function (r) {
+          var det = (r.kind === 'hearing' || r.kind === 'enquiry') ? 'Notice ' + esc(r.issued) + ', ' + esc(r.hearingAt.replace('T', ' ')) + ', chair ' + esc(r.chair) + (r.outcome ? '<br>Outcome: <strong>' + esc(DISC_OUTCOME_[r.outcome] || r.outcome) + '</strong> (' + esc(r.heldOn) + ')' : '') + (r.status === 'pending_owner' ? '<br><strong style="color:var(--brand);">Waiting for the Owner</strong>' : r.status === 'dismissed' ? '<br><strong>Dismissed</strong>' : '')
+            : r.kind === 'abscond' ? 'Sent ' + esc(r.issued) + ', return by ' + esc(r.hearingAt)
+            : r.kind === 'suspension' ? 'From ' + esc(r.issued) + (r.suspendTo ? ' to ' + esc(r.suspendTo) : '') + (r.status === 'active' ? ' <strong style="color:var(--critical);">running</strong>' : ' (ended)')
+            : r.kind === 'pip' ? esc(r.issued) + ', review ' + esc(r.reviewOn) + (r.status === 'met' ? ' · <strong>met</strong>' : r.status === 'not_met' ? ' · <strong>not met</strong>' : '')
+            : r.kind === 'appeal' ? 'Lodged ' + esc(r.issued) + ', decided by ' + esc(r.chair) + (r.outcome ? ': <strong>' + esc({ dismissed: 'dismissed (sanction stands)', upheld: 'upheld (set aside)', reduced: 'reduced to ' + (d.labels[r.sanction] || r.sanction) }[r.outcome]) + '</strong>' : ' (open)')
+            : esc(r.issued) + (r.expires ? ' – ' + esc(r.expires) : '') + ' by ' + esc(r.issuedBy) + (r.signed === 'refused' ? ', refused to sign (witness ' + esc(r.witness) + ')' : '');
+          var docs = [];
+          if (r.status !== 'withdrawn') {
+            if (r.kind === 'hearing') { docs.push(['charge', 'Charge sheet'], ['main', 'Notice'], ['record', 'Hearing record']); if (r.outcome && r.status !== 'pending_owner') docs.push(['outcome', 'Outcome letter']); }
+            else if (r.kind === 'enquiry') { docs.push(['main', 'Invitation'], ['record', 'Meeting record']); if (r.outcome && r.status !== 'pending_owner') docs.push(['outcome', 'Outcome letter']); }
+            else if (r.kind === 'pip') { docs.push(['main', 'Plan']); if (r.status !== 'active') docs.push(['review', 'Review letter']); }
+            else if (r.kind === 'appeal') { docs.push(['appealform', 'Notice of appeal']); if (r.outcome) docs.push(['appealoutcome', 'Appeal decision']); }
+            else docs.push(['main', 'Letter']);
+          }
+          var canAppeal = !x.dismissed && ((['verbal', 'written', 'final'].indexOf(r.kind) !== -1 && r.status === 'active') || ((r.kind === 'hearing' || r.kind === 'enquiry') && r.outcome && ['held', 'pending_owner'].indexOf(r.status) !== -1)) && !x.records.some(function (q) { return q.kind === 'appeal' && q.appealOf === r.id && q.status !== 'withdrawn'; });
+          return '<tr' + (['withdrawn', 'overturned', 'reduced'].indexOf(r.status) !== -1 ? ' style="opacity:.55;"' : '') + '><td style="text-align:left; width:170px;"><strong>' + esc(r.label) + '</strong>' + (r.status === 'withdrawn' ? '<div style="font-size:11px;">Withdrawn: ' + esc(r.reason) + '</div>' : r.status === 'overturned' ? '<div style="font-size:11px;">Set aside on appeal</div>' : r.status === 'reduced' ? '<div style="font-size:11px;">Reduced on appeal</div>' : '') + '</td>' +
+            '<td style="text-align:left; font-size:12px; white-space:normal;">' + (r.dates.length ? esc(discShortDates_(r.dates)) + '<br>' : '') + det + '</td>' +
+            '<td style="text-align:right; white-space:normal;">' + docs.map(function (q) { return '<button class="btn secondary small" type="button" data-disc-doc="' + esc(r.id) + '" data-disc-which="' + q[0] + '" style="margin:1px;">' + esc(q[1]) + '</button>'; }).join('') +
+            (r.kind === 'suspension' && r.status === 'active' ? '<button class="btn secondary small" type="button" data-disc-endsusp="' + esc(r.id) + '" style="margin:1px;">End suspension</button>' : '') +
+            (canAppeal ? '<button class="btn secondary small" type="button" data-disc-appeal="' + esc(r.id) + '" style="margin:1px;">Appeal</button>' : '') +
+            (!x.dismissed && ['withdrawn', 'dismissed', 'overturned', 'reduced'].indexOf(r.status) === -1 ? '<button class="btn secondary small" type="button" data-disc-wd="' + esc(r.id) + '" style="margin:1px;">Withdraw</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }).join('') : '<p class="hint">Nothing recorded yet.</p>');
+    h += '<div id="disc-appeal-box"></div>';
+    discModal_('Discipline — ' + x.name, x.department + (x.role ? ' · ' + x.role : '') + (x.absences ? ' · ' + x.absences + ' confirmed absence' + (x.absences === 1 ? '' : 's') + ' in 12 months' + (x.sundays ? ' (' + x.sundays + ' on a Sunday)' : '') : '') + ((x.warnings || []).length ? ' · ' + x.warnings.map(function (w) { return w.label + ' until ' + w.expires; }).join(', ') : ''), h);
+    if (formOpt) discStepFormWire_(d, x, formOpt);
+    var nb = document.getElementById('disc-p-new'); if (nb) nb.addEventListener('click', function () { openDiscPerson_(x.employeeId, { newCase: true }); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-disc-cont]'), function (b) { b.addEventListener('click', function () {
+      var cn = b.getAttribute('data-disc-cont'), r = cases[cn][cases[cn].length - 1];
+      openDiscPerson_(x.employeeId, { caseNo: cn, offence: r.offence, date: r.dates[0] || '', details: r.details });
+    }); });
     var ocb = document.getElementById('disc-oc-save');
     if (ocb) ocb.addEventListener('click', function () {
       discSave_({ op: 'outcome', id: hr0.id, heldOn: document.getElementById('disc-held').value, attended: document.getElementById('disc-att').value, outcome: document.getElementById('disc-oc').value,
@@ -7153,61 +7315,132 @@
       discSave_({ op: 'approve', id: hr0.id, decision: 'dismiss', lastDay: document.getElementById('disc-last').value }, this, 'Dismissal approved', x.employeeId);
     });
     var tfb = document.getElementById('disc-to-final');
-    if (tfb) tfb.addEventListener('click', function () {
-      var why = prompt('Why change the dismissal to a final written warning?'); if (!why) return;
-      discSave_({ op: 'approve', id: hr0.id, decision: 'final', reason: why }, this, 'Changed to a final written warning', x.employeeId);
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-disc-wd]'), function (b) { b.addEventListener('click', function () {
-      var why = prompt('Why is this withdrawn? (e.g. sick note brought later)'); if (!why) return;
-      discSave_({ op: 'withdraw', id: b.getAttribute('data-disc-wd'), reason: why }, b, 'Withdrawn', x.employeeId);
+    if (tfb) tfb.addEventListener('click', function () { var why = prompt('Why change the dismissal to a final written warning?'); if (!why) return; discSave_({ op: 'approve', id: hr0.id, decision: 'final', reason: why }, this, 'Changed to a final written warning', x.employeeId); });
+    var aps = document.getElementById('disc-ap-save');
+    if (aps) aps.addEventListener('click', function () { discSave_({ op: 'appealOutcome', id: ap.id, result: document.getElementById('disc-ap-res').value, sanction: document.getElementById('disc-ap-san').value, findings: document.getElementById('disc-ap-find').value }, this, 'Appeal decided', x.employeeId); });
+    var rvs = document.getElementById('disc-rv-save');
+    if (rvs) rvs.addEventListener('click', function () { discSave_({ op: 'review', id: pip.id, result: document.getElementById('disc-rv-res').value, reviewOn: document.getElementById('disc-rv-date').value, findings: document.getElementById('disc-rv-find').value }, this, 'Review saved', x.employeeId); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-disc-endsusp]'), function (b) { b.addEventListener('click', function () { if (confirm('End the suspension today? The employee returns to work.')) discSave_({ op: 'endSuspension', id: b.getAttribute('data-disc-endsusp') }, b, 'Suspension ended', x.employeeId); }); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-disc-wd]'), function (b) { b.addEventListener('click', function () { var why = prompt('Why is this withdrawn? (e.g. sick note brought later, recorded in error)'); if (!why) return; discSave_({ op: 'withdraw', id: b.getAttribute('data-disc-wd'), reason: why }, b, 'Withdrawn', x.employeeId); }); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-disc-doc]'), function (b) { b.addEventListener('click', function () {
+      var r = x.records.filter(function (q) { return q.id === b.getAttribute('data-disc-doc'); })[0]; if (r) discDoc_(x, r, b.getAttribute('data-disc-which'));
     }); });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-disc-letter]'), function (b) { b.addEventListener('click', function () {
-      var r = x.records.filter(function (q) { return q.id === b.getAttribute('data-disc-letter'); })[0]; if (r) discLetter_(x, r, b.hasAttribute('data-disc-oc'));
+    Array.prototype.forEach.call(document.querySelectorAll('[data-disc-appeal]'), function (b) { b.addEventListener('click', function () {
+      var r = x.records.filter(function (q) { return q.id === b.getAttribute('data-disc-appeal'); })[0]; if (!r) return;
+      var box = document.getElementById('disc-appeal-box');
+      box.innerHTML = '<div class="wa-box" style="margin-top:14px;"><strong>Lodge an appeal</strong> against: ' + esc(r.label) + ' (case ' + esc(r.caseNo) + '). The employee should appeal in writing (Notice of appeal) within ' + d.appealDays + ' working days. It is decided by a manager who was not involved, ideally more senior.</div>' +
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:8px;">' +
+        '<div class="field"><label>Lodged on</label><input type="date" id="disc-apl-date" value="' + esc(d.today) + '" max="' + esc(d.today) + '"></div>' +
+        '<div class="field"><label>Decided by</label><select id="disc-apl-chair">' + mgrOpts() + '</select></div>' +
+        '<div class="field"><label>Appeal meeting (optional)</label><input type="datetime-local" id="disc-apl-at"></div>' +
+        '<div class="field" style="grid-column:1/-1;"><label>Employee\'s grounds of appeal</label><textarea id="disc-apl-grounds" rows="3" maxlength="1200" style="width:100%;"></textarea></div>' +
+        '<div class="field" style="grid-column:1/-1;"><label>Reason (if lodged late)</label><input type="text" id="disc-apl-reason" maxlength="300"></div>' +
+        '</div><div class="toolbar"><button class="btn" type="button" id="disc-apl-save">Save appeal</button></div>';
+      document.getElementById('disc-apl-save').addEventListener('click', function () {
+        discSave_({ op: 'appeal', id: r.id, lodgedOn: document.getElementById('disc-apl-date').value, chair: document.getElementById('disc-apl-chair').value, hearingAt: document.getElementById('disc-apl-at').value,
+          grounds: document.getElementById('disc-apl-grounds').value, reason: document.getElementById('disc-apl-reason').value }, this, 'Appeal lodged', x.employeeId);
+      });
+      box.scrollIntoView({ behavior: 'smooth' });
     }); });
   }
-  // the letters (PDF through the payslip window's Download button)
-  function discLetter_(x, r, outcomeLetter) {
-    var d = discState.data, L = d.labels, long = function (dt) { if (!dt) return ''; var t = new Date(dt.slice(0, 10) + 'T00:00:00Z'); return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][t.getUTCDay()] + ' ' + t.getUTCDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][t.getUTCMonth()] + ' ' + t.getUTCFullYear(); };
-    var days = r.dates.map(long).join(', ');
-    var sig = function (labels) { return '<table style="width:100%; margin-top:36px; border-collapse:collapse;"><tr>' + labels.map(function (l) { return '<td style="padding:0 12px 0 0; vertical-align:bottom;"><div style="border-top:1px solid #000; padding-top:4px; font-size:12px;">' + l + '<br>Date:</div></td>'; }).join('') + '</tr></table>'; };
-    var head = '<div style="font-family:Arial,Helvetica,sans-serif; color:#000; font-size:13px; line-height:1.5; padding:24px 28px;">' +
-      '<div style="font-size:16px; font-weight:700;">' + esc(x.company || 'Daily Fruit') + '</div><div style="margin:2px 0 14px;">' + esc(long(r.issued)) + '</div>' +
-      '<div><strong>Employee:</strong> ' + esc(x.name) + (x.employeeNumber ? ' (No. ' + esc(x.employeeNumber) + ')' : '') + '<br><strong>Department:</strong> ' + esc(x.department) + (x.role ? ' · ' + esc(x.role) : '') + '</div>';
-    var body = '', title = '';
-    if (outcomeLetter && r.kind === 'hearing') {
-      var ocT = { not_guilty: 'Not guilty: no sanction', written: 'Written warning, valid for ' + d.validity.written + ' months', final: 'Final written warning, valid for ' + d.validity.final + ' months', dismiss: 'Dismissal' }[r.outcome] || r.outcome;
-      title = 'Outcome of disciplinary hearing';
-      body = '<p>A disciplinary hearing was held on <strong>' + esc(long(r.heldOn)) + '</strong>, chaired by ' + esc(r.chair) + '. You ' + (r.attended === 'yes' ? 'attended and were given the opportunity to state your case.' : 'did not attend, although you were given notice of the hearing; it went ahead in your absence.') + '</p>' +
-        '<p><strong>Charge:</strong> ' + esc(r.charge) + '</p><p><strong>Findings:</strong> ' + esc(r.findings) + '</p><p><strong>Outcome:</strong> ' + esc(ocT) + '.</p>' +
-        (r.outcome === 'dismiss' ? '<p>Your employment ends on <strong>' + esc(long(x.dateDischarged || r.heldOn)) + '</strong>. You will be paid what is due to you up to that date, including any leave owed. If you believe the dismissal is unfair, you may refer a dispute to the CCMA (Commission for Conciliation, Mediation and Arbitration) <strong>within 30 days</strong> of the date of dismissal.</p>'
-          : r.outcome === 'not_guilty' ? '' : '<p>Any further misconduct while this warning is valid may lead to further disciplinary action, which may include dismissal.</p>') +
+  // ---- the documents (PDF through the payslip window's Download button) ----
+  function discShowDoc_(title, x, html, noHead) {
+    lastPdfFilenameHint = sanitizeFilenamePart_(title) + (x.name ? '_' + sanitizeFilenamePart_(x.name) : '');
+    document.getElementById('payslip-modal-title').textContent = title + (x.name ? ' — ' + x.name : '');
+    document.getElementById('payslip-content').innerHTML = '<div class="ps-print-page" style="background:#fff;"><div style="font-family:Arial,Helvetica,sans-serif; color:#000; font-size:13px; line-height:1.5; padding:24px 28px;">' + html + '</div></div>';
+    var pm = document.getElementById('payslip-modal'); pm.style.zIndex = '2000';   // above the window it is opened from
+    pm.classList.add('active');
+  }
+  function discDoc_(x, r, which) {
+    var d = discState.data, L = d.labels, long = discLongDate_, days = (r.dates || []).map(long).join(', ');
+    var off = r.offence ? discOff_(r.offence) : { name: '', rule: '', cat: '' }, offName = r.offenceName || off.name, rule = r.rule || off.rule, inc = (off.cat === 'incapacity');
+    var blankLine = function (n) { var s = ''; for (var i = 0; i < (n || 1); i++) s += '<div style="border-bottom:1px solid #999; height:22px;"></div>'; return s; };
+    var sig = function (labels) { return '<table style="width:100%; margin-top:32px; border-collapse:collapse;"><tr>' + labels.map(function (l) { return '<td style="padding:0 12px 0 0; vertical-align:bottom;"><div style="border-top:1px solid #000; padding-top:4px; font-size:12px;">' + l + '<br>Date:</div></td>'; }).join('') + '</tr></table>'; };
+    var head = function (title) {
+      return '<div style="display:flex; justify-content:space-between;"><div style="font-size:16px; font-weight:700;">' + esc(x.company || 'Daily Fruit') + '</div><div style="font-size:12px;">' + (r.caseNo ? 'Case ' + esc(r.caseNo) : '') + '</div></div><div style="margin:2px 0 14px;">' + esc(long(r.issued)) + '</div>' +
+        '<div><strong>Employee:</strong> ' + (x.name ? esc(x.name) : '______________________________') + (x.employeeNumber ? ' (No. ' + esc(x.employeeNumber) + ')' : '') + '<br><strong>Department:</strong> ' + (x.department ? esc(x.department) + (x.role ? ' · ' + esc(x.role) : '') : '______________________') + '</div>' +
+        '<div style="font-size:16px; font-weight:700; margin:16px 0 10px; text-decoration:underline;">' + esc(title) + '</div>';
+    };
+    var chargesList = function (txt) { var ls = String(txt || '').split(/\n+/).map(function (s) { return s.trim(); }).filter(String); return '<ol style="margin:0 0 10px 18px; padding:0;">' + ls.map(function (l) { return '<li style="margin-bottom:4px;">' + esc(l) + '</li>'; }).join('') + '</ol>'; };
+    var rights = '<p><strong>Your rights:</strong></p><ul style="margin:0 0 10px 18px; padding:0;"><li>to be represented by a fellow employee or a shop steward of a recognised trade union;</li><li>to an interpreter in the language of your choice (tell us beforehand);</li><li>to see the evidence against you, to state your case, call witnesses and hand in documents;</li><li>to question any witness the company calls;</li><li>to appeal the outcome within ' + d.appealDays + ' working days.</li></ul>';
+    var title = '', body = '';
+    if (which === 'stmt' || which === 'witness') {
+      title = which === 'stmt' ? 'Employee statement' : 'Witness statement';
+      body = '<p>' + (which === 'stmt' ? 'Write what happened in your own words. You may write in the language you prefer.' : 'Name of witness: ______________________________ Position: ____________________') + '</p><p>Date and place of the incident: _______________________________________</p>' + blankLine(16) +
+        '<p style="margin-top:12px;">I confirm that this statement is true and was made voluntarily.</p>' + sig([which === 'stmt' ? 'Employee' : 'Witness', 'Received by (HR / manager)']);
+    } else if (which === 'appealform') {
+      title = 'Notice of appeal';
+      body = '<p>I appeal against the ' + (r.kind ? esc((r.kind === 'appeal' ? 'outcome' : L[r.kind] || '').toLowerCase()) + (offName ? ' for "' + esc(offName) + '"' : '') : 'outcome / warning: _____________________________') + (r.issued && r.kind ? ' dated ' + esc(long(r.issued)) : '') + '.</p>' +
+        '<p><strong>My grounds of appeal</strong> (why the finding or the sanction is wrong or unfair, e.g. the facts, the procedure, the sanction, new evidence):</p>' + (r.kind === 'appeal' && r.employeeSide ? '<p>' + esc(r.employeeSide) + '</p>' + blankLine(4) : blankLine(10)) +
+        '<p style="margin-top:10px;">Hand this in to HR within ' + d.appealDays + ' working days of the outcome.</p>' + sig(['Employee', 'Received by HR']);
+    } else if (which === 'charge') {
+      title = 'Charge sheet';
+      body = '<p>You are charged with the following misconduct:</p>' + chargesList(r.charge) + '<p><strong>The rule:</strong> ' + esc(rule) + '</p>' +
+        '<p>The disciplinary hearing will be held on <strong>' + esc(long(r.hearingAt)) + ' at ' + esc(String(r.hearingAt).slice(11, 16)) + '</strong> at <strong>' + esc(r.venue) + '</strong>, chaired by <strong>' + esc(r.chair) + '</strong>. The case is brought by ' + esc(r.issuedBy) + '.</p>' + rights +
+        '<p>You will be given copies of the documents the company relies on before the hearing. If the charge is proven, the sanction may include a warning or dismissal.</p>' + sig(['Initiator: ' + esc(r.issuedBy), 'Employee (received a copy): ' + esc(x.name)]);
+    } else if (which === 'record') {
+      title = (r.kind === 'enquiry' ? 'Incapacity enquiry' : 'Disciplinary hearing') + ' record (chairperson\'s notes)';
+      var row = function (l, n) { return '<p style="margin:10px 0 2px;"><strong>' + l + '</strong></p>' + blankLine(n); };
+      body = '<p>Date: ' + esc(r.hearingAt ? long(r.hearingAt) + ' ' + String(r.hearingAt).slice(11, 16) : '______________') + ' · Venue: ' + esc(r.venue || '______________') + ' · Chair: ' + esc(r.chair || '______________') + '</p>' +
+        '<p>' + (r.kind === 'enquiry' ? 'Purpose' : 'Charge(s)') + ':</p>' + (r.charge ? chargesList(r.charge) : blankLine(3)) +
+        row('Present (company / employee / representative / interpreter / witnesses)', 2) +
+        row('Employee told of their rights and confirmed they understand (yes / no); postponement asked?', 1) +
+        (r.kind === 'enquiry' ? row('Facts: the problem, medical information, the help / training given so far', 4) + row('Employee\'s side (incl. what they can still do)', 4) + row('Alternatives considered: adjusting the work, other work, more time, other help', 3) + row('Decision and reasons', 3)
+          : row('Plea (guilty / not guilty)', 1) + row('Company\'s evidence and witnesses', 4) + row('Employee\'s evidence, witnesses and questions', 4) + row('Finding on each charge, with reasons', 3) + row('Mitigating factors (length of service, record, remorse, personal circumstances)', 2) + row('Aggravating factors (prior warnings, seriousness, trust)', 2) + row('Sanction and reasons', 2)) +
+        sig(['Chairperson', 'Employee', 'Representative']);
+    } else if (which === 'outcome') {
+      var oc = r.outcome, lev = { written: 'written', final: 'final' }[oc];
+      title = r.kind === 'enquiry' ? 'Outcome of incapacity enquiry' : 'Outcome of disciplinary hearing';
+      body = '<p>The ' + (r.kind === 'enquiry' ? 'incapacity enquiry' : 'disciplinary hearing') + ' was held on <strong>' + esc(long(r.heldOn)) + '</strong>, chaired by ' + esc(r.chair) + '. You ' + (r.attended === 'yes' ? 'attended and were given the opportunity to state your case.' : 'did not attend, although you were given notice; it went ahead in your absence.') + '</p>' +
+        '<p><strong>' + (r.kind === 'enquiry' ? 'Matter' : 'Charge(s)') + ':</strong></p>' + chargesList(r.charge) + '<p><strong>Findings:</strong> ' + esc(r.findings) + '</p><p><strong>Outcome:</strong> ' + esc(DISC_OUTCOME_[oc] || oc) + (lev ? ', valid for ' + d.validity[lev] + ' months from ' + esc(long(r.heldOn)) : '') + '.</p>' +
+        (oc === 'dismiss' ? '<p>Your employment ends on <strong>' + esc(long(x.dateDischarged || r.heldOn)) + '</strong>. You will be paid what is due to you up to that date, including any leave owed. You may appeal within ' + d.appealDays + ' working days. If you believe the dismissal is unfair, you may refer a dispute to the CCMA (Commission for Conciliation, Mediation and Arbitration) <strong>within 30 days</strong> of the date of dismissal.</p>'
+          : oc === 'not_guilty' || oc === 'no_action' ? '' : '<p>' + (lev ? 'Any further similar misconduct while this warning is valid may lead to further disciplinary action, which may include dismissal. ' : '') + 'You may appeal within ' + d.appealDays + ' working days. You may also refer an unfair labour practice dispute to the CCMA within 90 days.</p>') +
         sig(['Chairperson: ' + esc(r.chair), 'Employee (received): ' + esc(x.name)]);
+    } else if (which === 'review') {
+      title = 'Improvement plan review';
+      body = '<p>Your work performance was reviewed against the improvement plan of ' + esc(long(r.issued)) + '.</p><p><strong>The standard:</strong> ' + esc(r.details) + '</p><p><strong>Review:</strong> ' + esc(r.findings) + '</p>' +
+        '<p><strong>Result:</strong> ' + esc(r.status === 'met' ? 'The standard has been met. The plan is closed.' : r.status === 'not_met' ? 'The standard has not been met. You will be invited to an incapacity enquiry to discuss the way forward, where you may be represented by a fellow employee.' : 'Some progress: the plan continues until ' + long(r.reviewOn) + '.') + '</p>' + sig(['Manager: ' + esc(r.issuedBy), 'Employee: ' + esc(x.name)]);
+    } else if (which === 'appealoutcome') {
+      title = 'Outcome of appeal';
+      body = '<p>Your appeal, lodged on ' + esc(long(r.issued)) + ', was considered by ' + esc(r.chair) + ', who was not involved in the original decision.</p><p><strong>Your grounds:</strong> ' + esc(r.employeeSide) + '</p><p><strong>Decision:</strong> ' + esc({ dismissed: 'The appeal is dismissed: the original outcome stands.', upheld: 'The appeal is upheld: the original outcome is set aside.', reduced: 'The sanction is reduced to: ' + (L[r.sanction] || r.sanction) + '.' }[r.outcome] || '') + '</p><p><strong>Reasons:</strong> ' + esc(r.findings) + '</p>' +
+        '<p>This is the final internal decision. If you are still unhappy you may refer a dispute to the CCMA (within 30 days of a dismissal, or 90 days for other disciplinary action).</p>' + sig(['Appeal chair: ' + esc(r.chair), 'Employee (received): ' + esc(x.name)]);
     } else if (r.kind === 'hearing') {
       title = 'Notice to attend a disciplinary hearing';
-      body = '<p>You are required to attend a disciplinary hearing on <strong>' + esc(long(r.hearingAt)) + ' at ' + esc(r.hearingAt.slice(11, 16)) + '</strong> at <strong>' + esc(r.venue) + '</strong>. The hearing will be chaired by <strong>' + esc(r.chair) + '</strong>.</p>' +
-        '<p><strong>Charge:</strong> ' + esc(r.charge) + '</p><p>' + esc(DISC_RULE_) + '</p>' +
-        '<p><strong>Your rights at the hearing:</strong></p><ul style="margin:0 0 10px 18px; padding:0;"><li>to be represented by a fellow employee or a shop steward of a recognised trade union;</li><li>to an interpreter in the language of your choice (tell us before the hearing);</li><li>to state your case, call witnesses and hand in documents;</li><li>to question any witness the company calls.</li></ul>' +
-        '<p>If you do not attend without a good reason, the hearing may go ahead in your absence. You may be dismissed if the charge is proven.</p>' +
+      body = '<p>You are required to attend a disciplinary hearing on <strong>' + esc(long(r.hearingAt)) + ' at ' + esc(String(r.hearingAt).slice(11, 16)) + '</strong> at <strong>' + esc(r.venue) + '</strong>. The hearing will be chaired by <strong>' + esc(r.chair) + '</strong>.</p>' +
+        '<p><strong>Charge(s)</strong> (see the attached charge sheet):</p>' + chargesList(r.charge) + rights +
+        '<p>If you do not attend without a good reason, the hearing may go ahead in your absence. If the charge is proven you may be given a warning or be dismissed.</p>' + sig(['For the company: ' + esc(r.issuedBy), 'Employee (received): ' + esc(x.name)]);
+    } else if (r.kind === 'enquiry') {
+      title = 'Invitation to an incapacity enquiry (' + (r.offence === 'ILLHEALTH' ? 'ill health' : 'work performance') + ')';
+      body = '<p>You are invited to a meeting on <strong>' + esc(long(r.hearingAt)) + ' at ' + esc(String(r.hearingAt).slice(11, 16)) + '</strong> at <strong>' + esc(r.venue) + '</strong>, chaired by <strong>' + esc(r.chair) + '</strong>.</p>' +
+        '<p><strong>The matter:</strong> ' + esc(r.details) + '</p><p><strong>Purpose:</strong> ' + esc(r.charge) + '</p>' +
+        '<p>This is not a disciplinary hearing: it is about your ' + (r.offence === 'ILLHEALTH' ? 'health and ability to do the work' : 'ability to meet the work standard') + '. ' + (r.offence === 'ILLHEALTH' ? 'Please bring any medical reports or a doctor\'s note about your condition and what work you can do. ' : '') + 'You may bring a fellow employee or shop steward and ask for an interpreter. Possible outcomes include adjusting your work, other suitable work, more time, or, if nothing else is reasonably possible, ending your employment for incapacity.</p>' +
         sig(['For the company: ' + esc(r.issuedBy), 'Employee (received): ' + esc(x.name)]);
+    } else if (r.kind === 'suspension') {
+      title = 'Notice of precautionary suspension';
+      body = '<p>An allegation of serious misconduct has been made against you: <strong>' + esc(offName) + '</strong>' + (r.details ? ' (' + esc(r.details) + ')' : '') + '.</p>' +
+        '<p>While it is investigated you are suspended from work from <strong>' + esc(long(r.issued)) + '</strong>' + (r.suspendTo ? ' until <strong>' + esc(long(r.suspendTo)) + '</strong>' : ' until you are told otherwise') + '. <strong>You will be paid in full during the suspension.</strong> This suspension is not a punishment and no finding has been made.</p>' +
+        '<p><strong>Reason:</strong> ' + esc(r.charge) + '</p><p>During the suspension you may not come onto company premises or contact witnesses about the matter, unless HR allows it. You must stay available by phone during working hours, and attend any meeting or hearing you are called to.</p>' +
+        sig(['For the company: ' + esc(r.issuedBy), 'Employee (received): ' + esc(x.name)]);
+    } else if (r.kind === 'pip') {
+      title = 'Performance improvement plan';
+      body = '<p>We met to discuss your work performance. This plan sets out the standard expected and the help you will get.</p><p><strong>The standard and where you fall short:</strong> ' + esc(r.details) + '</p>' +
+        '<p><strong>Help, training and guidance the company will give:</strong> ' + esc(r.charge) + '</p>' + (r.employeeSide ? '<p><strong>Your comments:</strong> ' + esc(r.employeeSide) + '</p>' : '') +
+        '<p>Your performance will be reviewed on <strong>' + esc(long(r.reviewOn)) + '</strong>. This is not a disciplinary warning. If the standard is still not met after a fair chance, an incapacity enquiry may be held, which could lead to other work or, as a last resort, the end of your employment.</p>' + sig(['Manager: ' + esc(r.issuedBy), 'Employee: ' + esc(x.name)]);
     } else if (r.kind === 'abscond') {
       title = 'Absent without permission: return to work';
       body = '<p>You have been absent from work without permission on ' + esc(days) + ', and you have not contacted us.</p><p>You must <strong>return to work or contact ' + esc(r.issuedBy) + ' by ' + esc(long(r.hearingAt)) + '</strong> to explain your absence.</p>' +
         '<p>If you do not return or contact us by then, we will take it that you do not intend to come back. A disciplinary hearing will be held on the charge of unauthorised absence / abscondment, which may lead to your dismissal. You will be told of the hearing and may attend it.</p>' + sig(['For the company: ' + esc(r.issuedBy)]);
     } else {
       title = L[r.kind] || r.kind;
+      var isAbs = r.offence === 'ABS' || r.offence === 'ABSCOND';
       var lvlTxt = r.kind === 'verbal' ? 'This verbal warning is recorded in your file' : 'This is a ' + (r.kind === 'final' ? 'final ' : '') + 'written warning';
-      body = '<p><strong>Misconduct:</strong> absent from work without permission on ' + esc(days) + '.</p><p>' + esc(DISC_RULE_) + '</p>' +
+      body = '<p><strong>Misconduct:</strong> ' + (isAbs ? 'absent from work without permission on ' + esc(days) : esc(offName) + ' on ' + esc(days) + (r.details ? ': ' + esc(r.details) : '')) + '.</p><p><strong>The rule:</strong> ' + esc(rule) + '</p>' +
         '<p><strong>Your explanation:</strong> ' + esc(r.employeeSide) + '</p>' +
-        (r.kind === 'counsel' ? '<p>We discussed your absence and what is expected of you. No warning is given this time.</p>'
-          : '<p>' + lvlTxt + '. It is valid from ' + esc(long(r.issued)) + ' until ' + esc(long(r.expires)) + '.</p><p>' + (r.kind === 'final' ? 'Any further misconduct while this final warning is valid may lead to a disciplinary hearing and your <strong>dismissal</strong>.' : 'Further misconduct while this warning is valid will lead to more serious disciplinary action.') + '</p>') +
+        (r.kind === 'counsel' ? '<p>We discussed what happened and what is expected of you. No warning is given this time.</p>'
+          : '<p>' + lvlTxt + '. It is valid from ' + esc(long(r.issued)) + ' until ' + esc(long(r.expires)) + '.</p><p>' + (r.kind === 'final' ? 'Any further similar misconduct while this final warning is valid may lead to a disciplinary hearing and your <strong>dismissal</strong>.' : 'Further similar misconduct while this warning is valid will lead to more serious disciplinary action.') + ' You may appeal within ' + d.appealDays + ' working days.</p>') +
         sig(['Manager: ' + esc(r.issuedBy), 'Employee: ' + esc(x.name)].concat(r.kind === 'counsel' ? [] : ['Witness (only if the employee refuses to sign)' + (r.witness ? ': ' + esc(r.witness) : '')]));
     }
-    var html = head + '<div style="font-size:16px; font-weight:700; margin:16px 0 10px; text-decoration:underline;">' + esc(title) + '</div>' + body + '</div>';
-    lastPdfFilenameHint = sanitizeFilenamePart_(title) + '_' + sanitizeFilenamePart_(x.name) + '_' + (r.issued || '');
-    document.getElementById('payslip-modal-title').textContent = title + ' — ' + x.name;
-    document.getElementById('payslip-content').innerHTML = '<div class="ps-print-page" style="background:#fff;">' + html + '</div>';
-    var pm = document.getElementById('payslip-modal'); pm.style.zIndex = '2000';   // above the person window it is opened from
-    pm.classList.add('active');
+    discShowDoc_(title, x, head(title) + body, false);
   }
 
   // ---------------- December planner (SETUP §89) ----------------
