@@ -2176,7 +2176,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-11-30.268-planner-speed';
+  var FRONTEND_BUILD = '2026-11-30.269-planner-checkers';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -7562,7 +7562,7 @@
     };
     document.getElementById('dp-board').innerHTML = '<table class="data-table" style="margin:0; border-collapse:separate; border-spacing:1px;"><thead><tr><th style="position:sticky; left:0; background:var(--card, #fff); z-index:4; box-shadow:2px 0 0 var(--gridline); text-align:left; min-width:130px;">' + (d.byRole ? 'Department · role' : 'Department') + '</th>' + d.dates.map(th).join('') + '</tr></thead><tbody>' +
       '<tr><td style="position:sticky; left:0; z-index:3; background:var(--card, #fff); box-shadow:2px 0 0 var(--gridline); text-align:left; font-weight:700;">All</td>' + d.dates.map(function (dt) { var t = d.totals[dt]; return '<td style="text-align:center; font-size:12px; font-weight:700; padding:4px 2px; background:' + dpColor_({ short: t.short, closed: d.closed.indexOf(dt.slice(5)) !== -1 }) + ';">' + (d.closed.indexOf(dt.slice(5)) !== -1 ? '–' : t.booked + '/' + t.required) + '</td>'; }).join('') + '</tr>' +
-      depts.map(function (dep) { return '<tr><td style="position:sticky; left:0; z-index:3; background:var(--card, #fff); box-shadow:2px 0 0 var(--gridline); text-align:left; white-space:nowrap;">' + esc(dep) + '</td>' + d.dates.map(function (dt) { return cell(dt, dep); }).join('') + '</tr>'; }).join('') +
+      depts.map(function (dep) { var xr = (d.extraRows || []).indexOf(dep) !== -1; return '<tr' + (xr && (d.extraRows || [])[0] === dep ? ' style="border-top:3px solid var(--gridline);"' : '') + '><td style="position:sticky; left:0; z-index:3; background:var(--card, #fff); box-shadow:2px 0 0 var(--gridline); text-align:left; white-space:nowrap;' + (xr ? ' font-style:italic;' : '') + '"' + (xr ? ' title="Extra role: everyone who holds it, from all departments (also counted in their own row, not in All)"' : '') + '>' + (xr ? '★ ' : '') + esc(dep) + '</td>' + d.dates.map(function (dt) { return cell(dt, dep); }).join('') + '</tr>'; }).join('') +
       (depts.length ? '' : '<tr><td colspan="' + (d.dates.length + 1) + '" style="text-align:left;">No shortfalls.</td></tr>') + '</tbody></table>';
     Array.prototype.forEach.call(document.querySelectorAll('[data-dp-cell]'), function (td) {
       td.addEventListener('click', function () { var k = td.getAttribute('data-dp-cell').split('|'); openDecPlanCell_(k[0], k.slice(1).join('|')); });
@@ -7581,7 +7581,8 @@
     var askedIds = {}; asked.forEach(function (a) { askedIds[a.employeeId] = true; });
     // who works: booked (server already leaves out days given) adjusted for unsaved choices
     var offCand = [];
-    if (!c.closed && !c.holiday) d.departments.forEach(function (dep) { (d.cells[date + '|' + dep].offList || []).forEach(function (o) { if (o.canExtra) offCand.push({ id: o.employeeId, name: o.name, dep: dep }); }); });
+    var isExtraRow = (d.extraRows || []).indexOf(dept) !== -1;   // §178 Checker etc.: counted here and in their own row; extra days are added there
+    if (!c.closed && !c.holiday && !isExtraRow) d.departments.forEach(function (dep) { (d.cells[date + '|' + dep].offList || []).forEach(function (o) { if (o.canExtra) offCand.push({ id: o.employeeId, name: o.name, dep: dep }); }); });
     var count = function () {
       var w = 0;
       // §154 only people sure to work count: someone who asked counts once marked "Works this day"
@@ -7650,6 +7651,7 @@
           '</select><button class="btn secondary small" type="button" id="dp-extra-add">Add to work</button></div>' +
           '<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Stays their day off in attendance: hours are paid as day-off overtime, not coming in is not an Absent deduction.</div>' : '';
       } else if (c.holiday && !c.closed) b += '<div class="hint" style="margin:6px 0 0;">Public holiday: plan who works it in Daily Attendance (Plan who works).</div>';
+      if (isExtraRow) b += '<div class="hint" style="margin:6px 0 0;">Everyone who holds this extra role, from all departments. They are also counted in their own department row; to add someone on their day off, use their own department row.</div>';
       var lst = function (title, arr, fmt) { return arr.length ? '<details style="margin-top:10px;"><summary style="font-size:13px; font-weight:600; cursor:pointer;">' + title + ' (' + arr.length + ')</summary><div style="font-size:13px; line-height:1.6; margin-top:4px;">' + arr.map(fmt).join('<br>') + '</div></details>' : ''; };
       var given = asked.filter(function (a) { return stateOf(a) === 'give'; });
       b += lst('🌴 Off on leave', given.map(function (a) { return { name: a.name, type: 'given here' + (st.dec[a.employeeId] ? ' (not saved)' : ' (approved once their request is fully decided)') }; }).concat(c.leaveList), function (x) { return esc(x.name) + ' <span style="color:var(--text-muted);">' + esc(x.type) + '</span>'; }) +
