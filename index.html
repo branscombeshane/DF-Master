@@ -2176,7 +2176,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-11-29.267-login-tidy';
+  var FRONTEND_BUILD = '2026-11-30.268-planner-speed';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -7503,11 +7503,11 @@
     var status = document.getElementById('dp-status');
     flashStatus(status, 'Loading the December plan…', 'save-status', 0);
     var params = {}; if (year || dpState.year) params.year = year || dpState.year;
+    loadLeaveReqs_(params.year);   // §177 asked at the same moment, so both go to the server in one request
     return callApi('getDecPlanner', params).then(function (res) {
       if (!res || !res.ok) { flashStatus(status, (res && res.error) || 'Could not load', 'save-status err', 8000); return; }
       flashStatus(status, '', 'save-status', 0);
       dpState.data = res; dpState.year = res.year; renderDecPlan_();
-      loadLeaveReqs_();
     }).catch(function () { flashStatus(status, 'Network error', 'save-status err', 6000); });
   }
   function dpColor_(c) {
@@ -7713,9 +7713,10 @@
       params.decisions = Object.keys(st.dec).map(function (id) { return id + ':' + st.dec[id]; }).join(',');
       params.extraAdd = Object.keys(st.add).join(','); params.extraRemove = Object.keys(st.rem).join(',');
       btn.disabled = true; btn.textContent = 'Saving…'; flashStatus(stEl, 'Saving…', 'save-status', 0);
+      params.withLeave = '1';
       callApi('saveDecPlanDay', params).then(function (res) {
         if (!res || !res.ok) { btn.disabled = false; btn.textContent = label; flashStatus(document.getElementById('dp-cell-status'), (res && res.error) || 'Could not save', 'save-status err', 10000); return; }
-        dpState.data = res; renderDecPlan_(); loadLeaveReqs_();
+        dpState.data = res; renderDecPlan_(); dpApplyLeave_(res);
         openDecPlanCell_(date, dept);
         var msg = (final ? 'Saved and finalized' : 'Saved') + ((res.completed || []).length ? '. ' + res.completed.map(function (x) { return x.name + ': ' + (x.status === 'Approved' ? x.days + ' day' + (x.days === 1 ? '' : 's') + ' leave approved' : x.status === 'Declined' ? 'no leave, request declined' : 'could not finalize (' + x.error + ')'); }).join('; ') : '');
         flashStatus(document.getElementById('dp-cell-status'), msg, 'save-status ok', 9000);
@@ -7731,10 +7732,10 @@
     var label = btn ? btn.textContent : '', st = document.getElementById('dp-status');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
     flashStatus(st, 'Saving…', 'save-status', 0);
-    return callApi('setDecPlanFinal', { year: dpState.year, items: items.join(','), final: on }).then(function (res) {
+    return callApi('setDecPlanFinal', { year: dpState.year, items: items.join(','), final: on, withLeave: '1' }).then(function (res) {
       if (btn) { btn.disabled = false; btn.textContent = label; }
       if (!res || !res.ok) { flashStatus(st, (res && res.error) || 'Could not save', 'save-status err', 8000); return; }
-      dpState.data = res; renderDecPlan_(); loadLeaveReqs_();
+      dpState.data = res; renderDecPlan_(); dpApplyLeave_(res);
       flashStatus(document.getElementById('dp-status'), on === '1' ? items.length + ' day(s) finalized' : 'Unfinalized', 'save-status ok', 3500);
       if (after) after();
     }).catch(function () { if (btn) { btn.disabled = false; btn.textContent = label; } flashStatus(st, 'Network error', 'save-status err', 6000); });
@@ -7742,10 +7743,15 @@
   // ---------------- December leave requests on WhatsApp (SETUP §91) ----------------
   var lrState = { data: null, filter: '', search: '', dept: '', ticked: {}, tplChecked: false };
   var LR_TPL_TEXT_ = 'Hi {{1}}, we are planning December leave. You have {{2}} annual leave days left this year (unused leave is lost on 31 December). Leave taken in January is deducted from your 2027 leave. Tap the button below to choose the days you would like off between 1 December and 8 January. Please choose by {{3}}. Thank you.';
-  function loadLeaveReqs_() {
+  // §177 a planner save's reply carries the leave list: use it, no second request
+  function dpApplyLeave_(res) {
+    if (res && res.leaveRequests && res.leaveRequests.ok) { lrState.data = res.leaveRequests; renderLeaveReqs_(); }
+    else loadLeaveReqs_();
+  }
+  function loadLeaveReqs_(year) {
     var st = document.getElementById('lr-status'); if (!st) return Promise.resolve();
     flashStatus(st, 'Loading leave requests…', 'save-status', 0);
-    var params = { year: dpState.year }; if (!lrState.tplChecked) params.checkTemplate = '1';
+    var params = {}; if (year || dpState.year) params.year = year || dpState.year; if (!lrState.tplChecked) params.checkTemplate = '1';
     return callApi('getLeaveRequests', params).then(function (res) {
       if (!res || !res.ok) { flashStatus(st, (res && res.error) || 'Could not load', 'save-status err', 8000); return; }
       flashStatus(st, '', 'save-status', 0);
