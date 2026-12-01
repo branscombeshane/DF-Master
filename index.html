@@ -2170,13 +2170,14 @@
   // Apps Script Web App /exec URL (see SETUP.md if you ever need to redeploy
   // and get a new one — Deploy > Manage deployments > New version keeps this
   // same URL working, so you should rarely need to change this).
-  var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzX03XJ-3i3RwdhqKWHl-y-XKAwoAc18VFBZdFTabttyyvdaq-IjRGpVwmOq7J7J4q18A/exec';
+  // Dec 2026: the server moved to Supabase (private repo dailyfruit-ops, docs/financials/PLAN.md), pinned to Frankfurt.
+  var WEB_APP_URL = 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/financials?forceFunctionRegion=eu-central-1';
 
   // Bumped every round this file changes, alongside Code.gs's matching
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-11-30.273-roster-template';
+  var FRONTEND_BUILD = '2026-12-01.274-supabase';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -2412,7 +2413,16 @@
   // once per batch. Every caller still gets exactly its own answer. Anything else (saves) goes straight out.
   var API_BATCH_MAX_ = 4, API_BATCH_WAIT_MS_ = 15, apiQueue_ = [], apiQueueTimer_ = null;
   function apiBatchable_(action) { return !!state.token && action !== 'batch' && (/^(get|list)[A-Z]/.test(action) || action === 'sageStatus'); }
-  function apiFetchJson_(url) { return fetch(url, { method: 'GET', cache: 'no-store' }).then(function (r) { return r.json(); }); }
+  // Dec 2026 (Supabase): every call is a POST whose body carries the same named parameters the GET address used to, so
+  // passwords and tokens are never part of an address (addresses end up in logs). text/plain = no CORS pre-flight.
+  function apiFetchJson_(url) {
+    // the call sites build WEB_APP_URL + '?action=...&...'; WEB_APP_URL has its own '?', so cut it off first
+    var rest = url.indexOf(WEB_APP_URL) === 0 ? url.slice(WEB_APP_URL.length) : url.slice(url.indexOf('?'));
+    var body = { screen: true }, params = new URLSearchParams(rest.replace(/^\?/, ''));
+    params.forEach(function (v, k) { if (k !== '_' && !(k in body)) body[k] = v; });
+    return fetch(WEB_APP_URL, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
   // §127 reads only (never saves): no answer at all (Google turned the request away / the connection dropped) -> one
   // more try 2 s later, with a fresh cache-buster. A save is never retried: it may have gone through.
   function apiFetchReadJson_(url) {
@@ -2880,6 +2890,22 @@
       banner.style.display = 'none';
     }
   }
+
+  // Dec 2026 (move to Supabase): a newer release is offered, never forced (someone may be half-way through a form).
+  // Every 5 minutes, and when the tab comes back into view, ask the server which build it runs; if it differs from this
+  // page, show a notice with a Reload button. Reloading means logging in again (the session lives in this page only).
+  function checkNewVersion_() {
+    if (!state.token) return;
+    apiFetchJson_(WEB_APP_URL + '?action=ping').then(function (res) {
+      if (!res || !res.backendBuild || res.backendBuild === FRONTEND_BUILD) return;
+      var banner = document.getElementById('build-mismatch-banner');
+      banner.innerHTML = '<strong>A new version of Financials is available.</strong> Save what you are doing, then ' +
+        '<button type="button" onclick="location.reload()" style="margin-left:6px;">Reload</button> (you will log in again).';
+      banner.style.display = 'block';
+    }, function () { /* offline: try again next time */ });
+  }
+  setInterval(checkNewVersion_, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkNewVersion_(); });
 
   function enterApp() {
     document.getElementById('login-screen').style.display = 'none';
