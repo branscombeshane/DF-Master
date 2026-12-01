@@ -2183,7 +2183,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-01.276-reopen-unfinalize';
+  var FRONTEND_BUILD = '2026-12-01.277-leave-first-year';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -8410,7 +8410,7 @@
     var entCell = function (pp) {
       if (!pp.linked) return '<span class="hint" style="margin:0;">not linked</span>';
       var full = typeof pp.fullEntitlement === 'number' ? pp.fullEntitlement : pp.entitlement;
-      var first = pp.firstYear ? '<div class="hint" style="margin:2px 0 0; white-space:nowrap;" title="Started ' + esc(pp.startDate) + ': ' + pp.monthlyAccrual + ' days per completed month until 31 Dec; ' + leaveDays_(pp.accrued) + ' built up so far">First year: ' + leaveDays_(pp.entitlement) + ' this year</div>' : '';
+      var first = pp.firstYear ? '<div class="hint" style="margin:2px 0 0; min-width:9em;" title="Started ' + esc(pp.startDate) + ': ' + pp.monthlyAccrual + ' days per completed month until 31 Dec; ' + leaveDays_(pp.accrued) + ' built up so far">First year: ' + leaveDays_(pp.accrued) + ' built up so far, ' + leaveDays_(pp.entitlement) + ' by 31 Dec</div>' : '';   // §184 the "so far" figure is what Available now counts from
       if (state.role !== 'owner') return full + ' days' + first;   // Owner only (.154)
       var opts = [15, 20]; if (opts.indexOf(full) === -1) opts.push(full);
       return '<select data-leave-ent="' + esc(pp.employeeId) + '">' + opts.map(function (o) { return '<option value="' + o + '"' + (o === full ? ' selected' : '') + '>' + o + ' days</option>'; }).join('') + '</select>' + first;
@@ -14192,7 +14192,7 @@
         var approved = {}; (d.approvedDates || []).forEach(function (x) { approved[x] = true; });
         var h = lpLogo(d) + '<div style="font-size:12px; color:var(--text-muted);">' + esc(d.company) + '</div><h1>December leave — ' + esc(d.name) + '</h1>' +
           '<div class="lp-sub">' + esc(d.department) + '. Choose the days you would like off between 1 December and 8 January. ' + (d.open && !d.rechoose ? 'You can change your choice until <strong>' + esc(d.deadlineLabel || d.deadline) + '</strong>.' : '') + '</div>' +
-          '<div class="lp-bal"><div><b>' + d.left + '</b>days left in ' + y1 + (d.firstYear ? ' (built up so far this year)' : '') + '<br>Unused leave is lost on 31 December.</div><div><b>' + d.leftNext + '</b>days for ' + y2 + '<br>For the days from 1 January.</div></div>';
+          '<div class="lp-bal"><div><b>' + d.left + '</b>days left in ' + y1 + (d.firstYear ? ' (first year: counts what builds up by 31 December)' : '') + '<br>Unused leave is lost on 31 December.</div><div><b>' + d.leftNext + '</b>days for ' + y2 + '<br>For the days from 1 January.</div></div>';
         if (d.status === 'Approved') h += '<div class="wa-box" style="border-color:var(--good);"><strong>Approved:</strong> ' + d.approvedDates.length + ' day(s), marked green below.' + (d.decisionNote ? ' ' + esc(d.decisionNote) : '') + (d.approvedDates.join() !== d.requested.join() ? ' Your days were changed: green days are your leave (marked "added by HR" where you did not ask for them); crossed-out days were not approved.' : '') + '</div>';
         else if (d.status === 'Declined') h += '<div class="wa-box bad"><strong>Not approved:</strong> ' + esc(d.decisionNote) + '</div>';
         // §171 choosing other days after some were not given
