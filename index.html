@@ -726,6 +726,12 @@
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #payslip-content { font-size: 13px; }
   #payslip-content .ps-header { text-align: center; border-bottom: 2px solid var(--text-primary); padding-bottom: 10px; margin-bottom: 14px; }
+  /* §181 logo left, company and title right on one header row (the logo used to sit alone above a centred block) */
+  #payslip-content .ps-header.ps-head-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; text-align: right; }
+  #payslip-content .ps-head-logo { flex: 0 0 auto; }
+  #payslip-content .ps-head-logo img { margin: 0 !important; }
+  #payslip-content .ps-head-text { flex: 1 1 auto; min-width: 0; }
+  @media (max-width: 560px) { #payslip-content .ps-header.ps-head-row { flex-direction: column; align-items: center; text-align: center; gap: 8px; } }
   #payslip-content .ps-company { font-weight: 700; font-size: 17px; }
   #payslip-content .ps-company-meta { font-size: 11px; color: var(--text-secondary); margin-top: 3px; line-height: 1.5; }
   #payslip-content .ps-doc-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; margin-top: 8px; }
@@ -2177,7 +2183,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-01.274-supabase';
+  var FRONTEND_BUILD = '2026-12-01.275-payslip-logo';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -4596,8 +4602,8 @@
   function renderPayslipHtml(res) {
     var emp = res.employee, co = res.company, c = res.calc, y = res.ytdTotals || {}, notesByType = res.notesByType || {};
 
-    var psLogo = coLogoHtml_(co ? co.name : '', 44);   // §176 Daily Fruit logo, or Blendid's wordmark
-    var companyBlock = psLogo + (co
+    var psLogo = coLogoHtml_(co ? co.name : '', 40);   // §176 Daily Fruit logo, or Blendid's wordmark; §181 left of the header row
+    var companyBlock = (co
       ? '<div class="ps-company">' + esc(co.name || 'Company') + '</div>' +
         '<div class="ps-company-meta">' +
           (co.address ? esc(co.address) + '<br>' : '') +
@@ -4665,11 +4671,12 @@
     }
 
     return '' +
-      '<div class="ps-header">' +
-        companyBlock +
+      '<div class="ps-header ps-head-row">' +
+        '<div class="ps-head-logo">' + psLogo + '</div>' +
+        '<div class="ps-head-text">' + companyBlock +
         '<div class="ps-doc-title">Schedule of Remuneration</div>' +
         '<div class="ps-doc-period">' + esc(monthLabel(res.month)) + '</div>' +
-      '</div>' +
+      '</div></div>' +
       '<div class="ps-emp-name">' + esc(emp.name) + '</div>' +
       '<div class="ps-group">' +
         '<div class="ps-box">' +
