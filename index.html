@@ -2183,7 +2183,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-01.275-payslip-logo';
+  var FRONTEND_BUILD = '2026-12-01.276-reopen-unfinalize';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -7893,7 +7893,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-lr-decide]'), function (b) { b.addEventListener('click', function () { openLeaveReqDecide_(b.getAttribute('data-lr-decide'), b.hasAttribute('data-lr-manual')); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-lr-reopen]'), function (b) { b.addEventListener('click', function () {
       var x = d.people.filter(function (p) { return p.employeeId === b.getAttribute('data-lr-reopen'); })[0] || {};
-      if (confirm('Reopen ' + (x.name || 'this') + '\'s December leave request so it can be decided again?' + (x.approvedDates && x.approvedDates.length ? '\n\nThe leave already given from it (' + lrShortDates_(x.approvedDates) + ') is cancelled.' : ''))) lrCall_('reopenLeaveRequest', { employeeId: b.getAttribute('data-lr-reopen'), cancelLeave: '1' }, b, 'Reopened');
+      if (confirm('Reopen ' + (x.name || 'this') + '\'s December leave request so it can be decided again?' + (x.approvedDates && x.approvedDates.length ? '\n\nThe leave already given from it (' + lrShortDates_(x.approvedDates) + ') is cancelled.' : '') + '\n\nThe days it asked for are unfinalized for ' + (x.name || 'them') + '\'s row in the December Planner, so they can be decided again.')) lrCall_('reopenLeaveRequest', { employeeId: b.getAttribute('data-lr-reopen'), cancelLeave: '1' }, b, 'Reopened');
     }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-lr-view]'), function (b) { b.addEventListener('click', function () { openLeaveReqView_(b.getAttribute('data-lr-view')); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-lr-copy],[data-lr-wa]'), function (b) {
@@ -7952,7 +7952,9 @@
       if (btn) { btn.disabled = false; btn.textContent = label; }
       if (!res || !res.ok) { flashStatus(st, (res && res.error) || 'Could not save', 'save-status err', 9000); window.alert((res && res.error) || 'Could not save');   // §151 also where you clicked
         return false; }
-      lrState.data = res; renderLeaveReqs_(); flashStatus(document.getElementById('lr-status'), okText, 'save-status ok', 3500);
+      lrState.data = res; renderLeaveReqs_();
+      if (res.unfinalized) { okText += ' · unfinalized ' + res.unfinalized; window.alert(okText + '.\n\nDecide those days again in the December Planner, then finalize them.'); }   // §183
+      flashStatus(document.getElementById('lr-status'), okText, 'save-status ok', res.unfinalized ? 9000 : 3500);
       if (action === 'decideLeaveRequest' || action === 'reopenLeaveRequest') loadDecPlan_(dpState.year);
       return true;
     }).catch(function () { if (btn) { btn.disabled = false; btn.textContent = label; } flashStatus(st, 'Network error', 'save-status err', 6000); return false; });
