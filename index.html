@@ -2183,7 +2183,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-01.279-rechoose-off';
+  var FRONTEND_BUILD = '2026-12-01.280-wa-batches';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -8064,11 +8064,11 @@
           loadLeaveReqs_().then(function () { flashStatus(document.getElementById('lr-status'), 'Sent ' + sent + (failed.length ? '; not sent: ' + failed.join('; ') : ''), failed.length ? 'save-status err' : 'save-status ok', failed.length ? 20000 : 5000); });
           return;
         }
-        var chunk = ids.slice(i, i + 30); i += 30;
+        var chunk = ids.slice(i, i + 5); i += 5;   // §187 5 per request (was 30): on the new server each message replays the request
         sb.textContent = 'Sending ' + Math.min(i, ids.length) + ' of ' + ids.length + '…';
         flashStatus(st, 'Sending ' + Math.min(i, ids.length) + ' of ' + ids.length + '…', 'save-status', 0);
         callApi(action, { year: dpState.year, employeeIds: chunk.join(',') }).then(function (res) {
-          if (!res || !res.ok) { failed.push((res && res.error) || 'error'); i = ids.length; return next(); }
+          if (!res || !res.ok) { failed.push((res && res.error) || 'the server did not finish this batch (it may have timed out). Some of these ' + chunk.length + ' may have received it: check the Roster / Sent column before sending again'); i = ids.length; return next(); }
           sent += res.sent; res.results.forEach(function (r) { if (r.status !== 'sent') failed.push(r.name + ': ' + r.error); });
           next();
         }).catch(function () { failed.push('network error'); i = ids.length; next(); });
