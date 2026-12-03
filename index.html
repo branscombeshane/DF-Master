@@ -2183,7 +2183,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-03.284-shift-history';
+  var FRONTEND_BUILD = '2026-12-03.285-attendance-paging';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -8222,7 +8222,11 @@
       }).join('') : '<tr><td colspan="10" style="text-align:left; color:var(--text-muted);">Nobody here.</td></tr>') + '</tbody>';
     Array.prototype.forEach.call(table.querySelectorAll('[data-attd-person]'), function (b) {
       // §102: someone who left: their last 31 days up to the last day
-      b.addEventListener('click', function () { var lo = b.getAttribute('data-attd-left'); openAttendancePerson_(b.getAttribute('data-attd-person'), '', lo ? { to: lo, days: ATT_PERSON_DAYS_ } : null); });
+      b.addEventListener('click', function () {
+        var lo = b.getAttribute('data-attd-left'), td = attdToday_();
+        // §191 opens on the day you are looking at (not always today), with up to a week after it
+        openAttendancePerson_(b.getAttribute('data-attd-person'), !lo && attdState.date && td && attdState.date < td ? attdState.date : '', lo ? { to: lo, days: ATT_PERSON_DAYS_ } : null);
+      });
     });
   }
   function openHolidayPlan_() {
@@ -8259,6 +8263,7 @@
     });
   }
   var ATT_PERSON_DAYS_ = 45;   // §136 (Shane, 21 Nov): a person's attendance view shows the last 45 days (was 14)
+  function attdToday_() { return (attdState.data && attdState.data.today) || new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10); }   // SA date
   function openAttendancePerson_(code, focusDate, range) {
     var status = document.getElementById('attd-status');
     flashStatus(status, 'Loading…', 'save-status', 0);
@@ -8298,7 +8303,8 @@
     var otTot = res.days.reduce(function (t, x) { return t + (x.otMin || 0) + (x.paidOt ? Math.round(x.paidOt.hours * 60) : 0); }, 0);   // §137 paid day-off / holiday hours count
     var otH = function (m) { return m ? String(Math.round(m / 60 * 100) / 100) : ''; };
     var focus = attdState.focusDate || '';
-    document.getElementById('casual-weeks-title').textContent = pp.name + (pp.leftOn ? ' — left ' + pp.leftOn + ' — ' + res.days.length + ' days to ' + res.days[0].date : focus ? ' — ' + res.days.length + ' days to ' + res.days[0].date : ' — last ' + res.days.length + ' days');
+    var newest = res.days[0].date, oldest = res.days[res.days.length - 1].date, today = attdToday_();
+    document.getElementById('casual-weeks-title').textContent = pp.name + (pp.leftOn ? ' — left ' + pp.leftOn + ' — ' + res.days.length + ' days to ' + newest : newest < today ? ' — ' + res.days.length + ' days to ' + newest : ' — last ' + res.days.length + ' days');
     document.getElementById('casual-weeks-sub').innerHTML = esc(pp.department) + ' · BioTime #' + esc(pp.empCode) + ' · late ' + late + '×, absent ' + abs + '×' + (otTot ? ', overtime ' + otH(otTot) + ' h' : '') +
       '<div class="toolbar" style="margin-top:10px;"><label style="font-size:13px; font-weight:600;">Shift</label><select id="attp-shift" style="max-width:340px;">' +
       res.shifts.map(function (n) { return '<option' + (n === res.currentShift ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
@@ -8322,12 +8328,28 @@
           return '<tr' + (m.status === 'Cancelled' ? ' style="opacity:.55;"' : '') + '><td style="text-align:left;">' + esc(m.at) + '</td><td style="text-align:left;">' + esc(m.reason) + '</td><td style="text-align:left;">' + esc(m.approvedBy) + '</td><td style="text-align:left;">' + esc(m.capturedBy) + '</td>' +
             '<td>' + (m.status === 'Cancelled' ? 'Cancelled: ' + esc(m.cancelReason) : '<button class="btn secondary small" type="button" data-attm-cancel="' + esc(m.id) + '">Cancel</button>') + '</td></tr>';
         }).join('') + '</tbody></table>' : '')) + '</div>' +
+      // §191 (Shane, 3 Dec: "check employee transaction history beyond the days shown"): page back as far as the clock-ins go
+      '<div class="toolbar" id="attp-nav" style="margin:0 0 8px; align-items:center;"><button type="button" class="btn secondary small" id="attp-earlier">&lsaquo; Earlier ' + ATT_PERSON_DAYS_ + ' days</button>' +
+        '<span style="font-size:13px; font-weight:600;">' + esc(oldest) + ' to ' + esc(newest) + '</span>' +
+        '<button type="button" class="btn secondary small" id="attp-later"' + (newest >= today || (pp.leftOn && newest >= pp.leftOn) ? ' disabled' : '') + '>Later &rsaquo;</button>' +
+        '<label style="font-size:13px; font-weight:600; margin-left:12px;">Show up to</label><input type="date" id="attp-upto" max="' + esc(today) + '" value="' + esc(newest) + '">' +
+        '<button type="button" class="btn secondary small" id="attp-go">Show</button></div>' +
       '<table class="data-table" id="attp-days"><thead><tr><th style="text-align:left;">Day</th><th style="text-align:left;">Shift</th><th>In</th><th>Out</th><th>Hours</th><th>Late In</th><th>Early Out</th><th title="Clocked out more than 30 minutes after the shift end, in half hours (the same rule as Pay Adjustments)">Overtime (h)</th><th style="text-align:left;">Status</th><th style="text-align:left;">All clock-ins</th></tr></thead><tbody>' +
       res.days.map(function (x) {
         return '<tr' + (focus && x.date === focus ? ' style="background:color-mix(in srgb, var(--brand) 12%, transparent);"' : '') + '><td style="text-align:left;">' + wd[new Date(x.date + 'T00:00:00Z').getUTCDay()] + ' ' + esc(x.date.slice(8) + '/' + x.date.slice(5, 7)) + '</td><td style="text-align:left;">' + (x.start ? esc(x.start + '–' + x.end) : x.holiday ? '<span style="color:var(--brand); font-weight:600;">' + esc(x.holiday) + '</span>' : 'off') + '</td>' +
           '<td>' + esc(x.arrived) + '</td><td>' + esc(x.left) + '</td><td>' + attdHrs_(x.hours) + '</td><td>' + (x.lateMin || '') + '</td><td>' + (x.earlyMin || '') + '</td>' + attpOtCell_(x, otH) + '<td style="text-align:left;">' + attpStatus_(x) + '</td>' +
           '<td style="text-align:left; font-size:12px; color:var(--text-muted);">' + esc(x.punches.join(', ')) + '</td></tr>';
       }).join('') + '</tbody></table>';
+    var attpGo = function (to, btn) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(to || '')) return;
+      if (to > today) to = today;
+      if (pp.leftOn && to > pp.leftOn) to = pp.leftOn;   // someone who left: up to their last day
+      if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
+      openAttendancePerson_(pp.empCode, '', { to: to, days: ATT_PERSON_DAYS_ });
+    };
+    document.getElementById('attp-earlier').addEventListener('click', function () { attpGo(attdShiftDate_(oldest, -1), this); });
+    document.getElementById('attp-later').addEventListener('click', function () { attpGo(attdShiftDate_(newest, ATT_PERSON_DAYS_), this); });
+    document.getElementById('attp-go').addEventListener('click', function () { attpGo(document.getElementById('attp-upto').value, this); });
     var attmCall = function (action, params, btn, okText) {
       var st = document.getElementById('attm-status');
       if (btn) btn.disabled = true; flashStatus(st, 'Saving…', 'save-status', 0);
