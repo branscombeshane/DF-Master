@@ -2183,7 +2183,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-03.281-sage-popup';
+  var FRONTEND_BUILD = '2026-12-03.282-advance-remove';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -2200,7 +2200,7 @@
     getPayroll: true, addEmployee: true, updateEmployee: true, saveJobRoles: true, dischargeEmployee: true, rehireEmployee: true, editDischargeDate: true, getCasualInsights: true, getEmploymentHistory: true, setPayrollAdjustmentStatus: true,
     runPayroll: true, getPayrollRun: true, getIrp5: true, getPayslip: true, importPayrollHistory: true, getEmployerRecon: true,
     getPayrollAdjustments: true, addAdjustment: true, deleteAdjustment: true, getAttendancePay: true, acceptAttendancePay: true, setAttendancePayCheck: true,
-    giveAdvance: true, scheduleAdvanceRepayments: true, addDeductionAccount: true, updateDeductionAccount: true, setBaseAmountOverride: true,
+    giveAdvance: true, removeAdvance: true, scheduleAdvanceRepayments: true, addDeductionAccount: true, updateDeductionAccount: true, setBaseAmountOverride: true,
     saveDepartments: true, saveCompanies: true, saveCategoryAliases: true,
     getCasualWeek: true, getCasualPending: true, getSalaryNeeded: true, getRerunNeeded: true, saveCasual: true, saveCasualHours: true, submitCasualWeek: true, reopenCasualWeek: true, setCasualPaid: true, saveCasualRates: true,
     getAttendanceLinks: true, setAttendanceLink: true, getLeaveTaken: true, setLeaveEntitlement: true, captureLeave: true, getLeaveBalance: true, cancelLeave: true,
@@ -5161,6 +5161,9 @@
           if (b.balance < 0) return '<button type="button" class="ded-card" style="border-left-color:var(--critical);" data-adv-open="' + esc(b.employeeId) + '">' +   // §147
             '<div class="d-name">' + esc(b.name) + '</div><div class="d-sub" style="margin:0 0 6px; color:var(--critical);">Repaid more than was given &middot; click for what to do</div>' +
             '<div class="d-bal" style="color:var(--critical);">' + dedRand_(-b.balance) + ' over</div></button>';
+          if (!(b.balance > 0) && b.thisMonth > 0) return '<button type="button" class="ded-card" style="border-left-color:var(--brand);" data-adv-open="' + esc(b.employeeId) + '">' +   // §189 repaid in full this month, payroll not run yet
+            '<div class="d-name">' + esc(b.name) + '</div><div class="d-sub" style="margin:0 0 6px;">Advance &middot; last repayment this month</div>' +
+            '<div class="d-bal">' + dedRand_(b.thisMonth) + '</div></button>';
           return '<button type="button" class="ded-card" style="border-left-color:var(--brand);" data-adv-open="' + esc(b.employeeId) + '">' +
             '<div class="d-name">' + esc(b.name) + '</div>' +
             '<div class="d-sub" style="margin:0 0 6px;">Advance owed' + (sched ? ' &middot; ' + dedRand_(sched.monthly) + ' a month &middot; ' + sched.instalmentsLeft + (sched.instalmentsLeft === 1 ? ' payment' : ' payments') + ' left' : ' &middot; no repayment schedule') + '</div>' +
@@ -5515,6 +5518,24 @@
   }
 
   // Click an Outstanding advance: its repayment schedule, or a form to put it on one.
+  // §189 (Shane, 3 Dec: "I added an advance to Abed by mistake ... I need to remove it"): every advance given, with Remove
+  var ADV_GIVEN_HEAD_ = '<table class="data-table" style="margin:0 0 12px;"><thead><tr><th style="text-align:left;">Date given</th><th style="text-align:left;">Pay month</th><th>Amount</th><th style="text-align:left;">Note</th><th></th></tr></thead><tbody>';
+  function advGivenRow_(g) {
+    return '<tr><td style="text-align:left;">' + esc(g.date ? attPayDate_(g.date) + ' ' + g.date.slice(0, 4) : '—') + '</td><td style="text-align:left;">' + esc(g.month ? monthLabel(g.month) : '') + '</td><td>' + dedRand_(g.amount) + '</td><td style="text-align:left;">' + esc(g.note || '') + '</td>' +
+      '<td>' + (g.id ? '<button type="button" class="btn secondary small" data-adv-remove="' + esc(g.id) + '" data-adv-amount="' + esc(g.amount) + '" data-adv-date="' + esc(g.date || '') + '">Remove</button>' : '') + '</td></tr>';
+  }
+  document.getElementById('ded-modal').addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-adv-remove]'); if (!btn) return;
+    var who = (document.getElementById('ded-modal-title').textContent || '').split(' — ')[0];
+    if (!confirm('Remove the ' + dedRand_(Number(btn.getAttribute('data-adv-amount'))) + ' advance' + (btn.getAttribute('data-adv-date') ? ' given on ' + btn.getAttribute('data-adv-date') : '') + ' to ' + who + '?\n\nUse this when it was entered by mistake. Its repayments still to come are taken out; if nothing else is owed the repayments stop.')) return;
+    btn.disabled = true; btn.textContent = 'Removing…';
+    callApi('removeAdvance', { id: btn.getAttribute('data-adv-remove'), month: state.selectedMonth }).then(function (res) {
+      if (!res || !res.ok) { btn.disabled = false; btn.textContent = 'Remove'; alert((res && res.error) || 'Could not remove it.'); return; }
+      state.payrollAdjustments = res.payrollAdjustments; state.monthLocked = !!res.monthLocked; renderAdjustments();
+      dedOpenId = null; document.getElementById('ded-modal').classList.remove('active');
+      flashStatus(document.getElementById('adj-save-status'), 'Advance removed', 'save-status ok', 4000);
+    }).catch(function () { btn.disabled = false; btn.textContent = 'Remove'; alert('Network error — nothing was changed.'); });
+  });
   function openAdvanceModal_(employeeId) {
     var b = ((state.payrollAdjustments && state.payrollAdjustments.advanceBalances) || []).filter(function (x) { return x.employeeId === employeeId; })[0];
     var sched = dedAccounts_().filter(function (a) { return a.employeeId === employeeId && a.kind === 'advance' && a.status === 'active'; })[0];
@@ -5533,6 +5554,7 @@
     }
     document.getElementById('ded-modal-sub').innerHTML = '<span class="status-badge in-progress">No repayment schedule</span> &nbsp;Repayments are currently added by hand under Add for this month &rarr; Advance repayment.';
     document.getElementById('ded-modal-body').innerHTML = '<div class="ded-stats"><div><div class="k">Balance owed</div><div class="v">' + dedRand_(b.balance) + '</div></div></div>' +
+      ((b.given || []).length ? '<h3 style="font-size:13px; margin:0 0 4px;">Advance given</h3>' + ADV_GIVEN_HEAD_ + b.given.map(advGivenRow_).join('') + '</tbody></table>' : '') +   // §189
       '<h3 style="margin:0 0 6px; font-size:14px;">Schedule repayments</h3>' +
       '<p class="hint" style="margin:0 0 10px; font-size:13px;">Takes the amount off their net pay automatically each month until the advance is repaid.</p>' +
       '<div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">' +
@@ -5577,10 +5599,11 @@
       '<div><div class="k">Per month</div><div class="v">' + dedRand_(a.monthly) + '</div></div></div>';
     // §166 when the advance(s) were given
     if (a.kind === 'advance') html += '<h3 style="font-size:13px; margin:0 0 4px;">Advance given</h3>' + ((a.given || []).length
-      ? '<table class="data-table" style="margin:0 0 12px;"><thead><tr><th style="text-align:left;">Date given</th><th style="text-align:left;">Pay month</th><th>Amount</th><th style="text-align:left;">Note</th></tr></thead><tbody>' +
-        a.given.map(function (g) { return '<tr><td style="text-align:left;">' + esc(g.date ? attPayDate_(g.date) + ' ' + g.date.slice(0, 4) : '—') + '</td><td style="text-align:left;">' + esc(g.month ? monthLabel(g.month) : '') + '</td><td>' + dedRand_(g.amount) + '</td><td style="text-align:left;">' + esc(g.note || '') + '</td></tr>'; }).join('') + '</tbody></table>'
+      ? ADV_GIVEN_HEAD_ +
+        a.given.map(advGivenRow_).join('') + '</tbody></table>'
       : '<p class="hint" style="margin:0 0 12px;">No advance is recorded for them in the app (it may have been handed over before advances were tracked here).</p>');
-    if (a.status === 'active') {
+    if (a.status === 'active' && a.finishing) html += '<p class="hint" style="margin:0 0 12px; font-size:13px;">The last repayment (' + dedRand_(a.thisMonth) + ') comes off ' + esc(monthLabel(state.selectedMonth)) + '\'s pay. Once payroll is run it shows as settled.</p>';   // §189
+    else if (a.status === 'active') {
       var endMonth = dedMonthAdd_(a.history.length ? a.history[a.history.length - 1].month : a.startMonth, a.instalmentsLeft);
       html += '<p class="hint" style="margin:0 0 12px; font-size:13px;">' + a.instalmentsLeft + (a.instalmentsLeft === 1 ? ' payment' : ' payments') + ' still to come after what has been deducted — about ' + esc(monthLabel(endMonth)) + '. The last one is whatever is left, so it never over-deducts.</p>';
     }
