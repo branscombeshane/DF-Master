@@ -2183,7 +2183,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-01.280-wa-batches';
+  var FRONTEND_BUILD = '2026-12-03.281-sage-popup';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -10832,7 +10832,7 @@
   function sageMoney_(n) { return n === null || n === undefined ? '—' : 'R ' + Math.round(n).toLocaleString('en-ZA'); }
 
   function paintSageResult_(res) {
-    var el = document.getElementById('sage-result');
+    var el = document.getElementById('sage-modal-result') || document.getElementById('sage-result');   // §188 the pop-up when it is open
     if (!el) return;
     var h = '';
     res.results.forEach(function (r) {
@@ -10863,8 +10863,8 @@
     el.innerHTML = h;
     var sb = document.getElementById('sage-save-btn');
     if (sb) sb.addEventListener('click', function () {
-      var status = document.getElementById('sage-status-text');
-      sb.disabled = true;
+      var status = document.getElementById('sage-modal-status') || document.getElementById('sage-status-text');
+      sb.disabled = true; sb.textContent = 'Saving…';
       flashStatus(status, 'Saving…', 'save-status', 0);
       callApi('sageSave', { month: res.month }).then(function (r2) {
         sb.disabled = false;
@@ -10886,20 +10886,24 @@
 
   // Refreshes the status numbers (changed-months banner etc.) without wiping the result on screen.
   function loadSagePanelQuiet_() {
-    callApi('sageStatus', {}).then(function (res) { if (res.ok) sageState_ = res; }).catch(function () {});
+    callApi('sageStatus', {}).then(function (res) { if (res.ok) { sageState_ = res; if (document.getElementById('sage-modal-result')) paintSage_(); } }).catch(function () {});   // §188 the result is in the pop-up, so the panel behind can be redrawn
   }
 
+  // §188 (Shane, 3 Dec: "I was expecting a pop up window"): a month opens in the pop-up window, not at the bottom of the panel
   function sagePreviewMonth_(month) {
-    var status = document.getElementById('sage-status-text'), el = document.getElementById('sage-result');
+    var status = document.getElementById('sage-status-text');
     if (!/^\d{4}-\d{2}$/.test(month)) { flashStatus(status, 'Pick a month first', 'save-status err', 4000); return; }
     var inp = document.getElementById('sage-month'); if (inp) inp.value = month;
-    el.innerHTML = '';
-    flashStatus(status, 'Loading…', 'save-status', 0);
+    var pageEl = document.getElementById('sage-result'); if (pageEl) pageEl.innerHTML = '';
+    document.getElementById('casual-weeks-title').textContent = 'Sage & Zoho — ' + monthLabel(month);
+    document.getElementById('casual-weeks-sub').textContent = 'What was pulled for each company, next to what is saved in the app.';
+    document.getElementById('casual-weeks-body').innerHTML = '<div id="sage-modal-result"><p class="panel-note">Loading ' + esc(monthLabel(month)) + '…</p></div><span class="save-status" id="sage-modal-status"></span>';
+    document.getElementById('casual-weeks-modal').classList.add('active');
     callApi('sagePreview', { month: month }).then(function (res) {
-      if (!res.ok) { flashStatus(status, res.error || 'Failed', 'save-status err', 8000); return; }
-      flashStatus(status, '', 'save-status', 1);
+      var mEl = document.getElementById('sage-modal-result'); if (!mEl) return;   // closed meanwhile
+      if (!res.ok) { mEl.innerHTML = '<p class="error-text">' + esc(res.error || 'Failed') + '</p>'; return; }
       paintSageResult_(res);
-    }).catch(function () { flashStatus(status, 'Network error', 'save-status err', 6000); });
+    }).catch(function () { var mEl = document.getElementById('sage-modal-result'); if (mEl) mEl.innerHTML = '<p class="error-text">Network error</p>'; });
   }
 
   function wireSage_() {
