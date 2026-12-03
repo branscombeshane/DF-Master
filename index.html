@@ -2183,7 +2183,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-03.282-advance-remove';
+  var FRONTEND_BUILD = '2026-12-03.283-advance-remove-owner';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -5522,7 +5522,7 @@
   var ADV_GIVEN_HEAD_ = '<table class="data-table" style="margin:0 0 12px;"><thead><tr><th style="text-align:left;">Date given</th><th style="text-align:left;">Pay month</th><th>Amount</th><th style="text-align:left;">Note</th><th></th></tr></thead><tbody>';
   function advGivenRow_(g) {
     return '<tr><td style="text-align:left;">' + esc(g.date ? attPayDate_(g.date) + ' ' + g.date.slice(0, 4) : '—') + '</td><td style="text-align:left;">' + esc(g.month ? monthLabel(g.month) : '') + '</td><td>' + dedRand_(g.amount) + '</td><td style="text-align:left;">' + esc(g.note || '') + '</td>' +
-      '<td>' + (g.id ? '<button type="button" class="btn secondary small" data-adv-remove="' + esc(g.id) + '" data-adv-amount="' + esc(g.amount) + '" data-adv-date="' + esc(g.date || '') + '">Remove</button>' : '') + '</td></tr>';
+      '<td>' + (g.id && state.role === 'owner' ? '<button type="button" class="btn secondary small" data-adv-remove="' + esc(g.id) + '" data-adv-amount="' + esc(g.amount) + '" data-adv-date="' + esc(g.date || '') + '">Remove</button>' : '') + '</td></tr>';
   }
   document.getElementById('ded-modal').addEventListener('click', function (e) {
     var btn = e.target.closest && e.target.closest('[data-adv-remove]'); if (!btn) return;
