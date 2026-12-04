@@ -2189,7 +2189,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-04.291-basic-note';
+  var FRONTEND_BUILD = '2026-12-04.292-pay-check-tidy';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -4229,31 +4229,53 @@
     var wrap = document.getElementById('paycheck-wrap'), items = state.payChecks || [];
     if (!wrap) return;
     if (!items.length) { wrap.innerHTML = ''; return; }
-    wrap.innerHTML = '<div style="border:1px solid var(--warning); border-left:4px solid var(--warning); border-radius:10px; padding:10px 12px; margin:6px 0 12px; background:color-mix(in srgb, var(--warning) 7%, transparent);">' +
-      '<div style="font-weight:700; margin:0 0 2px;">Pay check needed (' + items.length + ')</div>' +
-      '<div style="margin:0 0 8px; font-size:12.5px; line-height:1.45; color:var(--text-secondary);">Their shift has a different number of work days a week than their pay is set for. Back pay = salary &divide; pay days &times; the extra days, a month, for every month payroll was run since the change (the first month pro rata). Fix their salary and Days per week under Edit, pay the back pay this month (Basic Salary override: this month&rsquo;s salary + the back pay), then click Checked. Changing Days per week or the shift does not clear a row: it stays until you click Checked.</div>' +
-      '<div style="overflow-x:auto;"><table class="data-table"><thead><tr><th style="text-align:left;">Employee</th><th>Paid for</th><th style="text-align:left;">Shift</th><th style="text-align:left;">Since</th><th>Back pay</th><th></th></tr></thead><tbody>' +
+    // §197 (Shane, 4 Dec 2026: "make this less cluttered and easier to read"): one short card per person
+    var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var day = function (d) { d = String(d || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? (+d.slice(8, 10)) + ' ' + MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : esc(d); };
+    var mon = function (m) { return MON[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); };
+    var who = function (w) { w = String(w || ''); return /^BioTime/.test(w) ? 'BioTime' : w; };
+    var farOff = function (d) { return !d || String(d) > String(new Date().getFullYear() + 1) + '-12-31'; };
+    // Basic paid per payroll run, runs of the same amount joined: "Mar 2026 – Oct 2026: R6 000 · Nov 2026: R6 500 ↑"
+    var payLine = function (list) {
+      if (!list || !list.length) return 'no payroll runs yet';
+      var parts = [], i = 0;
+      while (i < list.length) {
+        var j = i; while (j + 1 < list.length && Math.abs(list[j + 1].base - list[i].base) < 0.005) j++;
+        var arrow = i > 0 ? (list[i].base > list[i - 1].base ? ' &uarr;' : ' &darr;') : '';
+        parts.push('<span style="white-space:nowrap;' + (arrow ? ' font-weight:700; color:var(--text-primary);' : '') + '">' + (i === j ? mon(list[i].month) : mon(list[i].month) + '&ndash;' + mon(list[j].month)) + ': ' + moneyExact(list[i].base) + arrow + '</span>');
+        i = j + 1;
+      }
+      return parts.join(' &middot; ');
+    };
+    wrap.innerHTML = '<div style="border:1px solid var(--warning); border-left:4px solid var(--warning); border-radius:10px; padding:12px 14px; margin:6px 0 12px; background:color-mix(in srgb, var(--warning) 6%, transparent);">' +
+      '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap;"><div style="font-weight:700; font-size:15px;">Pay check needed (' + items.length + ')</div>' +
+      '<div class="hint" style="margin:0;">Their shift and their pay don&rsquo;t have the same number of days a week.</div></div>' +
+      '<details style="margin:4px 0 6px; font-size:12.5px; color:var(--text-secondary);"><summary style="cursor:pointer;">What to do</summary><div style="margin:4px 0 0; line-height:1.5;">Fix their salary and Days per week under <strong>Edit</strong>. If they work more days than paid for, pay the back pay this month as a Basic Salary override (this month&rsquo;s salary + the back pay). Then click <strong>Checked</strong>. A row stays until you click Checked, even after Days per week or the shift is changed.<br>Back pay = salary &divide; pay days &times; the extra days, a month, for every month payroll was run since the change (the first month pro rata).</div></details>' +
       items.map(function (x) {
-        var bp = x.shiftDays > x.payDays
-          ? (x.owed ? '<strong>' + moneyExact(x.owed) + '</strong><div class="hint" style="margin:2px 0 0; white-space:normal;">' + moneyExact(x.perMonth) + ' a month: ' + x.months.map(function (m) { return esc(monthLabel(m.month)) + (m.fraction < 1 ? ' (' + Math.round(m.fraction * 100) + '%)' : ''); }).join(', ') + '</div>' : '<span class="hint" style="margin:0;">none yet (no payroll run since)</span>')
-          : '<span class="hint" style="margin:0;">works fewer days than paid for</span>';
         var cl = x.cleared;   // §195 changed since, still to be checked
-        return '<tr><td style="text-align:left;">' + esc(x.name) + '<div class="hint" style="margin:0;">' + esc(x.department) + '</div></td><td>' + x.payDays + ' days' + (cl && cl.payDaysNow !== x.payDays ? '<div class="hint" style="margin:0;">now ' + cl.payDaysNow + '</div>' : '') + '</td>' +
-          '<td style="text-align:left; white-space:normal; min-width:150px;"><strong>' + x.shiftDays + ' days</strong> &middot; ' + esc(x.shift) + (x.until ? ' <span class="hint" style="margin:0;">(temporary, to ' + esc(x.until) + ')</span>' : '') + '</td>' +
-          '<td style="text-align:left; white-space:normal; min-width:120px;">' + esc(x.since) + '<div class="hint" style="margin:0;">' + (x.setBy ? 'changed by ' + esc(x.setBy) : '') + '</div></td><td style="white-space:normal; min-width:150px;">' + bp + '</td>' +
-          '<td><div style="display:flex; flex-direction:column; gap:4px;"><button type="button" class="btn secondary small" data-paycheck-edit="' + esc(x.employeeId) + '">Edit</button><button type="button" class="btn secondary small" data-paycheck-ack="' + esc(x.key) + '">Checked</button></div></td></tr>' +
-          // §193a Basic paid each month (payroll runs): did the salary change after the shift did?
-          '<tr><td colspan="6" style="text-align:left; white-space:normal; font-size:12px; padding-top:0; color:var(--text-secondary);" data-paycheck-basic="' + esc(x.employeeId) + '"><strong>Basic paid each month:</strong> ' +
-            ((x.basicPaid || []).length ? (x.basicPaid || []).map(function (bp, i, arr) {
-              var changed = i > 0 && Math.abs(bp.base - arr[i - 1].base) > 0.004;
-              return '<span style="white-space:nowrap;' + (changed ? ' font-weight:700; color:var(--text-primary);' : '') + '">' + (bp.month === x.changeMonth ? '<span title="Their shift changed in this pay month">&#9654; </span>' : '') + esc(monthLabel(bp.month)) + ' ' + moneyExact(bp.base) + (changed ? (bp.base > arr[i - 1].base ? ' &uarr;' : ' &darr;') : '') + '</span>';
-            }).join(' &middot; ') : 'no payroll runs on record') +
-            ' &nbsp;|&nbsp; <strong>Salary on the roster now:</strong> ' + moneyExact(x.salaryNow) + ' for ' + (cl ? cl.payDaysNow : x.payDays) + ' days &nbsp;|&nbsp; &#9654; = shift changed (' + esc(monthLabel(x.changeMonth)) + ')</td></tr>' +
-          (cl ? '<tr><td colspan="6" data-paycheck-cleared="' + esc(x.employeeId) + '" style="text-align:left; white-space:normal; font-size:12.5px; padding-top:0; color:var(--warning);"><strong>Changed ' + esc(String(cl.at).slice(0, 10)) + (cl.by ? ' by ' + esc(cl.by) : '') + ':</strong> ' +
-            (cl.payDaysNow !== x.payDays ? 'Days per week ' + x.payDays + ' &rarr; ' + cl.payDaysNow + '. ' : '') + (cl.shiftNow && cl.shiftNow !== x.shift ? 'Shift now ' + esc(cl.shiftNow) + '. ' : '') +
-            'Salary ' + moneyExact(cl.salaryBefore) + (Math.abs(cl.salaryNow - cl.salaryBefore) > 0.004 ? ' &rarr; ' + moneyExact(cl.salaryNow) : ' (not changed)') + '. ' +
-            (x.owed ? 'The back pay above is still to be paid. ' : '') + 'Click Checked once it is settled.</td></tr>' : '');
-      }).join('') + '</tbody></table></div></div>';
+        var more = x.shiftDays > x.payDays;
+        var bp = more
+          ? (x.owed ? '<span style="font-weight:700;">Back pay ' + moneyExact(x.owed) + '</span> <span class="hint" style="margin:0;">(' + moneyExact(x.perMonth) + ' a month: ' + x.months.map(function (m) { return mon(m.month) + (m.fraction < 1 ? ' ' + Math.round(m.fraction * 100) + '%' : ''); }).join(', ') + ')</span>' : '<span class="hint" style="margin:0;">No back pay yet (no payroll run since)</span>')
+          : '<span class="hint" style="margin:0;">Works fewer days than paid for: no back pay</span>';
+        var temp = x.until && !farOff(x.until) ? ' <span class="hint" style="margin:0;">(temporary, until ' + day(x.until) + ')</span>' : '';
+        return '<div style="border-top:1px solid var(--border); padding:10px 0 8px;" data-paycheck-row="' + esc(x.employeeId) + '">' +
+          '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">' +
+            '<div style="min-width:0; flex:1;">' +
+              '<div><strong>' + esc(x.name) + '</strong> <span class="hint" style="margin:0;">&middot; ' + esc(x.department) + '</span></div>' +
+              '<div style="margin:3px 0 0;">Paid for <strong>' + x.payDays + ' days</strong>' + (cl && cl.payDaysNow !== x.payDays ? ' <span class="hint" style="margin:0;">(now ' + cl.payDaysNow + ')</span>' : '') +
+                ' &nbsp;&middot;&nbsp; works <strong>' + x.shiftDays + ' days</strong> <span class="hint" style="margin:0;">(' + esc(x.shift) + ')</span>' + temp +
+                ' &nbsp;&middot;&nbsp; since <strong>' + day(x.since) + '</strong>' + (x.setBy ? ' <span class="hint" style="margin:0;">by ' + esc(who(x.setBy)) + '</span>' : '') + '</div>' +
+              '<div style="margin:3px 0 0;">' + bp + '</div>' +
+              // §193a Basic paid each month (payroll runs): did the salary change after the shift did?
+              '<div style="margin:3px 0 0; white-space:normal; font-size:12.5px; color:var(--text-secondary);" data-paycheck-basic="' + esc(x.employeeId) + '">Basic paid: ' + payLine(x.basicPaid) + ' &nbsp;&middot;&nbsp; salary now ' + moneyExact(x.salaryNow) + ' for ' + (cl ? cl.payDaysNow : x.payDays) + ' days</div>' +
+              (cl ? '<div data-paycheck-cleared="' + esc(x.employeeId) + '" style="margin:4px 0 0; font-size:12.5px; color:var(--warning);"><strong>Changed ' + day(cl.at) + (cl.by ? ' by ' + esc(cl.by) : '') + ':</strong> ' +
+                (cl.payDaysNow !== x.payDays ? 'Days per week ' + x.payDays + ' &rarr; ' + cl.payDaysNow + '. ' : '') + (cl.shiftNow && cl.shiftNow !== x.shift ? 'Shift now ' + esc(cl.shiftNow) + '. ' : '') +
+                'Salary ' + (Math.abs(cl.salaryNow - cl.salaryBefore) > 0.004 ? moneyExact(cl.salaryBefore) + ' &rarr; ' + moneyExact(cl.salaryNow) : 'not changed') + '.' +
+                (x.owed ? ' Back pay still to be paid.' : '') + '</div>' : '') +
+            '</div>' +
+            '<div style="display:flex; gap:6px; flex-shrink:0;"><button type="button" class="btn secondary small" data-paycheck-edit="' + esc(x.employeeId) + '">Edit</button><button type="button" class="btn secondary small" data-paycheck-ack="' + esc(x.key) + '">Checked</button></div>' +
+          '</div></div>';
+      }).join('') + '</div>';
     Array.prototype.forEach.call(wrap.querySelectorAll('[data-paycheck-edit]'), function (b) { b.addEventListener('click', function () { startEditEmployee(b.getAttribute('data-paycheck-edit')); }); });
     Array.prototype.forEach.call(wrap.querySelectorAll('[data-paycheck-ack]'), function (b) {
       b.addEventListener('click', function () {
