@@ -2098,6 +2098,7 @@
             <option value="hr">HR — Payroll scoped to one or more companies and their departments, Basic Salary hidden (Sales access optional)</option>
             <option value="sales">Sales — Sales tab only, scoped to the companies you tick</option>
             <option value="owner">Owner — full access to everything, including Settings, Users and Sales admin</option>
+            <option value="viewer">Read-only Owner — sees everything the Owner sees (pay included, not Sales) but cannot change anything</option>
           </select>
         </div>
         <div id="user-staff-fields">
@@ -2184,7 +2185,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-04.288-pay-check-basic';
+  var FRONTEND_BUILD = '2026-12-04.289-read-only-owner';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -2853,6 +2854,14 @@
     state.selectedMonth = state.selectedMonth || res.currentMonth;
     checkBuildMismatch(res.backendBuild);
     document.getElementById('speed-btn').style.display = state.role === 'owner' ? '' : 'none';   // §120
+    state.readOnly = !!res.readOnly;   // §194 read-only Owner: a banner says so; the server refuses every change
+    var roBan = document.getElementById('readonly-banner');
+    if (state.readOnly && !roBan) {
+      roBan = document.createElement('div'); roBan.id = 'readonly-banner';
+      roBan.style.cssText = 'background:#fff4e5; color:#7a4100; border-bottom:1px solid #f0c48a; padding:6px 12px; font-size:13px; text-align:center;';
+      roBan.textContent = 'Read-only account: you can look at everything but cannot change anything.';
+      document.body.insertBefore(roBan, document.body.firstChild);
+    } else if (!state.readOnly && roBan) roBan.parentNode.removeChild(roBan);
   }
 
   // Narrows the "all" lists bootstrap sent down to just the currently
@@ -2918,7 +2927,7 @@
     document.getElementById('login-screen').style.display = 'none';
 
     var who = document.getElementById('who-label');
-    who.innerHTML = esc(state.name) + ' <span class="role-badge ' + (state.role === 'owner' ? '' : 'staff') + '">' + state.role + '</span>';
+    who.innerHTML = esc(state.name) + ' <span class="role-badge ' + (state.role === 'owner' && !state.readOnly ? '' : 'staff') + '">' + (state.readOnly ? 'read-only' : state.role) + '</span>';   // §194
 
     document.getElementById('switch-group-btn').style.display = state.companyGroups.length > 1 ? '' : 'none';
 
@@ -11753,7 +11762,7 @@
   });
 
   function setUserRoleFieldsVisibility(role) {
-    document.getElementById('user-staff-fields').style.display = (role === 'hr' || role === 'owner') ? 'none' : '';
+    document.getElementById('user-staff-fields').style.display = (role === 'hr' || role === 'owner' || role === 'viewer') ? 'none' : '';
     // Sales-type accounts are fixed to the Sales section, so only the companies + Sales access boxes apply.
     document.getElementById('user-sections-field').style.display = role === 'sales' ? 'none' : '';
     document.getElementById('user-entities-label').textContent = role === 'sales'
@@ -11787,7 +11796,7 @@
       var actions = '<button class="btn secondary small" data-manage="' + esc(u.name) + '">Manage</button>';
       return '<tr class="' + (u.active ? '' : 'inactive') + '">' +
         '<td style="text-align:left;">' + esc(u.name) + '</td>' +
-        '<td style="text-align:left; text-transform:capitalize;">' + esc(u.role) + '</td>' +
+        '<td style="text-align:left; text-transform:capitalize;">' + esc(u.role === 'viewer' ? 'Read-only owner' : u.role) + '</td>' +
         '<td>' + chips(u.sections.map(function (sec) {
           return (sec === 'sales') ? 'sales · ' + (u.salesRole || 'rep') + ' · ' + (u.salesDivision || 'both') : sec;
         })) + '</td>' +
@@ -11878,7 +11887,7 @@
     errEl.textContent = '';
 
     var roleVal = document.getElementById('user-role').value;
-    var role = (roleVal === 'hr' || roleVal === 'owner' || roleVal === 'sales') ? roleVal : 'staff';
+    var role = (roleVal === 'hr' || roleVal === 'owner' || roleVal === 'sales' || roleVal === 'viewer') ? roleVal : 'staff';   // §194
     var sections = Array.prototype.filter.call(document.querySelectorAll('.user-section-cb'), function (cb) { return cb.checked; })
       .map(function (cb) { return cb.value; });
     var entities = Array.prototype.filter.call(document.querySelectorAll('.user-entity-cb'), function (cb) { return cb.checked; })
@@ -11895,8 +11904,8 @@
       // Manage was opened — editRole — so switching Account type here (e.g.
       // Staff -> HR to allocate a company/departments) actually takes effect.
       var updateParams = { name: editName, active: active, role: role };
-      if (role === 'owner') {
-        // Owners have full access by role — nothing else to send.
+      if (role === 'owner' || role === 'viewer') {
+        // Owners (and §194 read-only Owners) have full access by role — nothing else to send.
       } else if (role === 'hr') {
         if (!companyIds.length) { errEl.textContent = 'Pick at least one company for this HR account.'; return; }
         if (!departments.length) { errEl.textContent = 'Pick at least one department within the selected company/companies.'; return; }
@@ -11928,8 +11937,8 @@
       if (!name) { errEl.textContent = 'Name is required.'; return; }
       if (newPassword.length < 8) { errEl.textContent = 'Password must be at least 8 characters.'; return; }
       var addParams = { name: name, password: newPassword, role: role };
-      if (role === 'owner') {
-        // Owners have full access by role — nothing else to send.
+      if (role === 'owner' || role === 'viewer') {
+        // Owners (and §194 read-only Owners) have full access by role — nothing else to send.
       } else if (role === 'hr') {
         if (!companyIds.length) { errEl.textContent = 'Pick at least one company for this HR account.'; return; }
         if (!departments.length) { errEl.textContent = 'Pick at least one department within the selected company/companies.'; return; }
