@@ -1454,6 +1454,10 @@
                     <label>New basic salary (R)</label>
                     <input type="number" step="0.01" min="0" id="adj-basic-salary-input">
                   </div>
+                  <div class="field" style="margin:0 0 8px;">
+                    <label for="adj-basic-salary-note">Note (why, kept with this month; not shown to HR)</label>
+                    <input type="text" id="adj-basic-salary-note" maxlength="200" placeholder="e.g. R9 150 + back pay Sep&ndash;Nov R3 387,10">
+                  </div>
                   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                     <button class="btn" id="adj-basic-salary-save-btn">Save</button>
                     <button class="btn secondary" id="adj-basic-salary-cancel-btn">Cancel</button>
@@ -2185,7 +2189,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-04.290-pay-check-stays';
+  var FRONTEND_BUILD = '2026-12-04.291-basic-note';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -5440,18 +5444,19 @@
     var emp = selectedAdjEmployee();
     if (!emp) return;
     document.getElementById('adj-basic-salary-input').value = emp.amount || '';
+    document.getElementById('adj-basic-salary-note').value = (emp.amountOverridden && emp.overrideNote && !/^Pro-rata/.test(emp.overrideNote)) ? emp.overrideNote : '';   // §196
     document.getElementById('adj-basic-salary-view').style.display = 'none';
     document.getElementById('adj-basic-salary-edit-form').style.display = 'block';
     document.getElementById('adj-basic-salary-input').focus();
   });
   document.getElementById('adj-basic-salary-cancel-btn').addEventListener('click', hideBasicSalaryEditForm);
 
-  function saveBasicSalaryOverride_(amountOrNull) {
+  function saveBasicSalaryOverride_(amountOrNull, note) {
     var emp = selectedAdjEmployee();
     if (!emp) return;
     var statusEl = document.getElementById('adj-basic-salary-status');
     flashStatus(statusEl, 'Saving…', 'save-status', 0);
-    callApiWithOwnerUnlock('setBaseAmountOverride', { employeeId: emp.id, month: state.selectedMonth, amount: (amountOrNull === null ? '' : amountOrNull) }).then(function (res) {
+    callApiWithOwnerUnlock('setBaseAmountOverride', { employeeId: emp.id, month: state.selectedMonth, amount: (amountOrNull === null ? '' : amountOrNull), note: note || '' }).then(function (res) {
       if (res.ok) {
         state.payroll = res.payroll;
         renderPayroll();
@@ -5468,7 +5473,7 @@
   document.getElementById('adj-basic-salary-save-btn').addEventListener('click', function () {
     var val = document.getElementById('adj-basic-salary-input').value;
     if (val === '' || Number(val) < 0) { window.alert('Enter an amount 0 or greater.'); return; }
-    saveBasicSalaryOverride_(Number(val));
+    saveBasicSalaryOverride_(Number(val), document.getElementById('adj-basic-salary-note').value.trim());   // §196
   });
   document.getElementById('adj-basic-salary-revert-btn').addEventListener('click', function () {
     saveBasicSalaryOverride_(null);
