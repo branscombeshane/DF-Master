@@ -2183,7 +2183,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-03.285-attendance-paging';
+  var FRONTEND_BUILD = '2026-12-04.286-temp-shift';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -8306,10 +8306,19 @@
     var newest = res.days[0].date, oldest = res.days[res.days.length - 1].date, today = attdToday_();
     document.getElementById('casual-weeks-title').textContent = pp.name + (pp.leftOn ? ' — left ' + pp.leftOn + ' — ' + res.days.length + ' days to ' + newest : newest < today ? ' — ' + res.days.length + ' days to ' + newest : ' — last ' + res.days.length + ' days');
     document.getElementById('casual-weeks-sub').innerHTML = esc(pp.department) + ' · BioTime #' + esc(pp.empCode) + ' · late ' + late + '×, absent ' + abs + '×' + (otTot ? ', overtime ' + otH(otTot) + ' h' : '') +
-      '<div class="toolbar" style="margin-top:10px;"><label style="font-size:13px; font-weight:600;">Shift</label><select id="attp-shift" style="max-width:340px;">' +
-      res.shifts.map(function (n) { return '<option' + (n === res.currentShift ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
-      '</select><label style="font-size:13px; font-weight:600;">from</label><input type="date" id="attp-from" value="' + esc(res.days[0].date) + '"><label style="font-size:13px; font-weight:600;">to</label><input type="date" id="attp-to" title="Leave empty for a permanent change"><button class="btn small" id="attp-save">Change shift</button><span class="save-status" id="attp-status"></span></div>' +
-      '<div class="hint" style="margin:4px 0 0;">Currently: ' + esc(res.currentShift || 'no shift') + (res.currentFrom ? ' since ' + esc(res.currentFrom) : '') + (res.currentTo ? ' until ' + esc(res.currentTo) : '') + '. Leave <em>to</em> empty for a permanent change; with a <em>to</em> date they go back to their usual shift afterwards.</div>';
+      // §192 (Shane, 4 Dec: "Can't see temporary shift ... please explain/show that better"): Permanent or Temporary, said in words
+      '<div style="margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--surface-1);">' +
+        '<div style="font-size:14px; font-weight:600; margin:0 0 6px;">Change their shift</div>' +
+        '<div class="toolbar" style="margin:0 0 8px; gap:16px;"><label style="font-size:13px; display:flex; gap:6px; align-items:center;"><input type="radio" name="attp-kind" value="perm" id="attp-kind-perm" checked> Permanent change</label>' +
+          '<label style="font-size:13px; display:flex; gap:6px; align-items:center;"><input type="radio" name="attp-kind" value="temp" id="attp-kind-temp"> Temporary: for some days, then back to their usual shift</label></div>' +
+        '<div class="toolbar"><label style="font-size:13px; font-weight:600;">New shift</label><select id="attp-shift" style="max-width:340px;">' +
+        res.shifts.map(function (n) { return '<option' + (n === res.currentShift ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
+        '</select><label style="font-size:13px; font-weight:600;">from</label><input type="date" id="attp-from" value="' + esc(res.days[0].date) + '">' +
+        '<span id="attp-to-wrap" style="display:none; align-items:center; gap:8px;"><label style="font-size:13px; font-weight:600;">last day</label><input type="date" id="attp-to"></span>' +
+        '<button class="btn small" id="attp-save">Change shift</button><span class="save-status" id="attp-status"></span></div>' +
+        '<div id="attp-preview" style="font-size:13px; margin:6px 0 0;"></div>' +
+        '<div class="hint" style="margin:4px 0 0;">Currently: <strong>' + esc(res.currentShift || 'no shift') + '</strong>' + (res.currentFrom ? ' since ' + esc(res.currentFrom) : '') + (res.currentTo ? ' until ' + esc(res.currentTo) : '') + '. Shift you need not in the list? The Owner adds it under Attendance &rarr; Shifts &amp; Holidays.</div>' +
+      '</div>';
     // §190 (Shane, 3 Dec: "Please add shift history"): every shift they have been on, newest first, who set it and when
     var sh_ = res.scheduleHistory || [];
     var shiftHist = '<details id="attp-shift-hist" style="margin:0 0 12px;"><summary style="cursor:pointer; font-weight:600; font-size:14px;">Shift history (' + sh_.length + ')</summary>' + (sh_.length
@@ -8373,16 +8382,38 @@
         attmCall('cancelManualPunch', { id: b.getAttribute('data-attm-cancel'), reason: reason.trim() }, b, 'Clock-in cancelled');
       });
     });
+    var attpDay = function (iso) { var d = new Date(iso + 'T00:00:00Z'); return wd[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]; };
+    var attpTemp = function () { return document.getElementById('attp-kind-temp').checked; };
+    var attpPreview = function () {
+      var temp = attpTemp(), sh = document.getElementById('attp-shift').value, f = document.getElementById('attp-from').value, t = document.getElementById('attp-to').value, first = pp.name.split(' ')[0];
+      document.getElementById('attp-to-wrap').style.display = temp ? 'inline-flex' : 'none';
+      document.getElementById('attp-save').textContent = temp ? 'Set temporary shift' : 'Change shift';
+      var stE = document.getElementById('attp-status'); if (stE && /err/.test(stE.className)) { stE.textContent = ''; stE.className = 'save-status'; }   // an old error goes once the form changes
+      var el = document.getElementById('attp-preview');
+      if (!f) { el.textContent = ''; return; }
+      if (!temp) { el.innerHTML = 'From <strong>' + esc(attpDay(f)) + '</strong> ' + esc(first) + ' works <strong>' + esc(sh) + '</strong> from then on.'; return; }
+      if (!t) { el.innerHTML = '<span style="color:var(--warning);">Pick the <strong>last day</strong> of the temporary shift.</span>'; return; }
+      if (t < f) { el.innerHTML = '<span style="color:var(--critical);">The last day is before the first day.</span>'; return; }
+      el.innerHTML = esc(first) + ' works <strong>' + esc(sh) + '</strong> from <strong>' + esc(attpDay(f)) + '</strong> to <strong>' + esc(attpDay(t)) + '</strong>, then goes back to ' + (res.currentShift ? '<strong>' + esc(res.currentShift) + '</strong>' : 'their usual shift') + ' on ' + esc(attpDay(attdShiftDate_(t, 1))) + '.';
+    };
+    ['attp-kind-perm', 'attp-kind-temp', 'attp-shift', 'attp-from', 'attp-to'].forEach(function (id) { var e = document.getElementById(id); e.addEventListener('change', attpPreview); e.addEventListener('input', attpPreview); });
+    document.getElementById('attp-kind-perm').addEventListener('change', function () { document.getElementById('attp-to').value = ''; attpPreview(); });
+    attpPreview();
     document.getElementById('attp-save').addEventListener('click', function () {
       var st = document.getElementById('attp-status'), btn = document.getElementById('attp-save');
-      btn.disabled = true; flashStatus(st, 'Saving…', 'save-status', 0);
+      if (attpTemp()) {   // §192
+        var tf = document.getElementById('attp-from').value, tt = document.getElementById('attp-to').value;
+        if (!tt) { flashStatus(st, 'Pick the last day of the temporary shift.', 'save-status err', 6000); return; }
+        if (tt < tf) { flashStatus(st, 'The last day is before the first day.', 'save-status err', 6000); return; }
+      }
+      btn.disabled = true; btn.textContent = 'Saving…'; flashStatus(st, 'Saving…', 'save-status', 0);
       callApi('setAttendanceShift', { empCode: pp.empCode, shift: document.getElementById('attp-shift').value, from: document.getElementById('attp-from').value, to: document.getElementById('attp-to').value, days: ATT_PERSON_DAYS_ }).then(function (r2) {
         btn.disabled = false;
-        if (!r2 || !r2.ok) { flashStatus(st, (r2 && r2.error) || 'Could not save', 'save-status err', 8000); return; }
+        if (!r2 || !r2.ok) { attpPreview(); flashStatus(st, (r2 && r2.error) || 'Could not save', 'save-status err', 8000); return; }
         renderAttendancePerson_(r2);
         flashStatus(document.getElementById('attp-status'), 'Shift changed', 'save-status ok', 3000);
         loadAttendanceDay_();
-      }).catch(function () { btn.disabled = false; flashStatus(st, 'Network error', 'save-status err', 6000); });
+      }).catch(function () { btn.disabled = false; attpPreview(); flashStatus(st, 'Network error', 'save-status err', 6000); });
     });
   }
   (function () {
