@@ -2184,7 +2184,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-04.287-pay-check';
+  var FRONTEND_BUILD = '2026-12-04.288-pay-check-basic';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -4227,7 +4227,14 @@
         return '<tr><td style="text-align:left;">' + esc(x.name) + '<div class="hint" style="margin:0;">' + esc(x.department) + '</div></td><td>' + x.payDays + ' days</td>' +
           '<td style="text-align:left; white-space:normal; min-width:150px;"><strong>' + x.shiftDays + ' days</strong> &middot; ' + esc(x.shift) + (x.until ? ' <span class="hint" style="margin:0;">(temporary, to ' + esc(x.until) + ')</span>' : '') + '</td>' +
           '<td style="text-align:left; white-space:normal; min-width:120px;">' + esc(x.since) + '<div class="hint" style="margin:0;">' + (x.setBy ? 'changed by ' + esc(x.setBy) : '') + '</div></td><td style="white-space:normal; min-width:150px;">' + bp + '</td>' +
-          '<td><div style="display:flex; flex-direction:column; gap:4px;"><button type="button" class="btn secondary small" data-paycheck-edit="' + esc(x.employeeId) + '">Edit</button><button type="button" class="btn secondary small" data-paycheck-ack="' + esc(x.key) + '">Checked</button></div></td></tr>';
+          '<td><div style="display:flex; flex-direction:column; gap:4px;"><button type="button" class="btn secondary small" data-paycheck-edit="' + esc(x.employeeId) + '">Edit</button><button type="button" class="btn secondary small" data-paycheck-ack="' + esc(x.key) + '">Checked</button></div></td></tr>' +
+          // §193a Basic paid each month (payroll runs): did the salary change after the shift did?
+          '<tr><td colspan="6" style="text-align:left; white-space:normal; font-size:12px; padding-top:0; color:var(--text-secondary);" data-paycheck-basic="' + esc(x.employeeId) + '"><strong>Basic paid each month:</strong> ' +
+            ((x.basicPaid || []).length ? (x.basicPaid || []).map(function (bp, i, arr) {
+              var changed = i > 0 && Math.abs(bp.base - arr[i - 1].base) > 0.004;
+              return '<span style="white-space:nowrap;' + (changed ? ' font-weight:700; color:var(--text-primary);' : '') + '">' + (bp.month === x.changeMonth ? '<span title="Their shift changed in this pay month">&#9654; </span>' : '') + esc(monthLabel(bp.month)) + ' ' + moneyExact(bp.base) + (changed ? (bp.base > arr[i - 1].base ? ' &uarr;' : ' &darr;') : '') + '</span>';
+            }).join(' &middot; ') : 'no payroll runs on record') +
+            ' &nbsp;|&nbsp; <strong>Salary on the roster now:</strong> ' + moneyExact(x.salaryNow) + ' for ' + x.payDays + ' days &nbsp;|&nbsp; &#9654; = shift changed (' + esc(monthLabel(x.changeMonth)) + ')</td></tr>';
       }).join('') + '</tbody></table></div></div>';
     Array.prototype.forEach.call(wrap.querySelectorAll('[data-paycheck-edit]'), function (b) { b.addEventListener('click', function () { startEditEmployee(b.getAttribute('data-paycheck-edit')); }); });
     Array.prototype.forEach.call(wrap.querySelectorAll('[data-paycheck-ack]'), function (b) {
