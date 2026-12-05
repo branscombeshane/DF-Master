@@ -2189,7 +2189,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-04.292-pay-check-tidy';
+  var FRONTEND_BUILD = '2026-12-05.293-insights-shared-cos';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -3589,7 +3589,11 @@
     LINE_GOOD_PCT: 0.3, LINE_GOOD_MIN: 10000, // ...or 30% and R10,000 below it
     SAL_PTS: 0.03,         // salaries up 3 points of turnover
     UNALLOC_MIN: 1000,
-    OTHER_INC_PCT: 0.10    // other income worth a look above 10% of gross profit
+    OTHER_INC_PCT: 0.10,   // other income worth a look above 10% of gross profit
+    // §198 (Shane, 5 Dec 2026): Jhb, Veg and Pyroca share one cost of sales account, so their gross and net
+    // profit only mean something together (Combined). Cape Town: Air Chefs is invoiced in Zoho only once it pays.
+    SHARED_COS: ['jhb', 'veg', 'pyroca'],
+    PAID_WHEN_INVOICED: { cpt: 'Air Chefs' }
   };
   var insightFilter_ = 'all';
   var insightLast_ = null;
@@ -3628,8 +3632,14 @@
   }
 
   function computeInsights_(data, entityKey) {
-    var items = [];
-    function add(level, prio, title, text, ev) { items.push({ level: level, prio: prio, title: title, text: text, ev: ev || null, seq: items.length }); }
+    var items = [], kind = '';
+    function add(level, prio, title, text, ev) { items.push({ level: level, prio: prio, title: title, text: text, ev: ev || null, seq: items.length, kind: kind }); }
+    var entName = function (k) { return ((state.entities.filter(function (e) { return e.key === k; })[0]) || {}).name || k; };
+    var sharedHere = (state.entities || []).filter(function (e) { return INS.SHARED_COS.indexOf(e.key) >= 0; }).map(function (e) { return e.key; });
+    var sharedTab = sharedHere.length > 1 && sharedHere.indexOf(entityKey) >= 0;                 // one of them on its own
+    var sharedCombined = entityKey === 'total' && sharedHere.length > 1 && sharedHere.length === state.entities.length;
+    var oneKey = entityKey === 'total' && state.entities.length === 1 ? state.entities[0].key : entityKey;   // Cape Town has one company: its tab is "Combined"
+    var paidWhen = INS.PAID_WHEN_INVOICED[oneKey] || '';
     var rows = data.months.filter(function (m) { return fyRowFor(m, entityKey).hasData; });
     if (!rows.length) return { rows: 0, items: [] };
     var cur = rows[rows.length - 1], c = fyRowFor(cur, entityKey);
@@ -3660,6 +3670,7 @@
     Object.keys(cats[cur.month].amt).forEach(function (k) { if (/^other income:/i.test(cats[cur.month].label[k]) && cats[cur.month].amt[k] < 0) curOtherTotal += -cats[cur.month].amt[k]; });
     var otherNote = curOtherTotal > 0 ? ' Note: ' + money(curOtherTotal) + ' of other income is netted off this month\'s expenses.' : '';
 
+    kind = 'ytd';
     // --- Where the year stands
     var fy = fyTotals(data, entityKey);
     var margin = fy.turnover > 0 ? fy.nettProfit / fy.turnover : 0;
@@ -3668,6 +3679,7 @@
       money(fy.turnover) + ' turnover at ' + pct(fy.gpPercent) + ' gross profit, less ' + money(fy.totalExpenses) + ' of expenses, over ' + rows.length + ' reported month' + (rows.length === 1 ? '' : 's') + ' (net margin ' + pct(margin) + ').',
       { head: ['', 'Financial year to date'], rows: [['Turnover', money(fy.turnover)], ['Cost of sales', money(fy.cos)], ['Gross profit', money(fy.gp) + ' (' + pct(fy.gpPercent) + ')'], ['Expenses', money(fy.totalExpenses)], ['Net profit', money(fy.nettProfit) + ' (' + pct(margin) + ')']] });
 
+    kind = 'net';
     // --- Net profit
     if (c.nettProfit < 0) {
       add('concern', 1, L + ' made a loss of ' + money(-c.nettProfit), 'Gross profit of ' + money(c.gp) + ' did not cover expenses of ' + money(c.totalExpenses) + '.', evMonths('Net profit', function (r) { return money(r.nettProfit); }));
@@ -3688,6 +3700,7 @@
       add('positive', 4, L + ' is the best net profit month this year', money(c.nettProfit) + ' is higher than every earlier month.', evMonths('Net profit', function (r) { return money(r.nettProfit); }));
     }
 
+    kind = 'turnover';
     // --- Turnover
     if (havePrior) {
       var aT = avgOf('turnover');
@@ -3703,6 +3716,7 @@
       else if (t3[0] < t3[1] && t3[1] < t3[2]) add('positive', 6, 'Turnover has grown three months in a row', rows.slice(-3).map(function (m, i) { return monthLabel(m.month) + ' ' + money(t3[i]); }).join(' → ') + '.', evMonths('Turnover', function (r) { return money(r.turnover); }));
     }
 
+    kind = 'gp';
     // --- Gross profit %
     var gpFlagged = false;
     if (c.turnover > 0) {
@@ -3723,6 +3737,7 @@
     if (c.turnover > 0 && c.cos === 0) add('check', 2, 'No cost of sales for ' + L, 'Turnover is ' + money(c.turnover) + ' but cost of sales is nil, so gross profit shows 100%. Is the cost of sales missing from the report?', null);
     if (c.turnover === 0 && (c.cos > 0 || c.totalExpenses > 0)) add('check', 2, 'No turnover recorded for ' + L, 'There are costs of ' + money(c.cos + c.totalExpenses) + ' but no turnover. Has the sales figure been left out?', null);
 
+    kind = 'exp';
     // --- Expenses
     if (c.turnover > 0 && c.totalExpenses === 0) add('check', 2, 'No expenses recorded for ' + L, 'Net profit of ' + money(c.nettProfit) + ' is only as good as the expenses loaded. Check the expenses import for this month.', null);
     if (havePrior) {
@@ -3730,10 +3745,12 @@
       if (aE > 0 && dE >= Math.max(INS.EXP_MIN, aE * INS.EXP_PCT)) add('concern', 3, 'Expenses are ' + Math.round(dE / aE * 100) + '% above usual', L + ': ' + money(c.totalExpenses) + ' against a usual ' + money(aE) + ' (' + money(dE) + ' more). See the expense lines below for what moved.' + otherNote, evMonths('Total expenses', function (r) { return money(r.totalExpenses); }));
       else if (aE > 0 && -dE >= Math.max(INS.EXP_MIN, aE * INS.EXP_PCT)) add('positive', 5, 'Expenses are ' + Math.round(-dE / aE * 100) + '% below usual', L + ': ' + money(c.totalExpenses) + ' against a usual ' + money(aE) + '. Check nothing has been left out before celebrating.' + otherNote, evMonths('Total expenses', function (r) { return money(r.totalExpenses); }));
     }
+    kind = 'gp';
     if (c.gp > 0 && c.totalExpenses / c.gp >= 0.85 && c.nettProfit >= 0) {
       add('check', 3, 'Expenses take ' + Math.round(c.totalExpenses / c.gp * 100) + '% of gross profit', 'Only ' + money(c.nettProfit) + ' is left of ' + money(c.gp) + ' gross profit in ' + L + ', so a small dip in sales or margin tips the month into a loss.', evMonths('Expenses as % of gross profit', function (r) { return r.gp > 0 ? Math.round(r.totalExpenses / r.gp * 100) + '%' : '—'; }));
     }
 
+    kind = 'exp';
     // --- Salaries and wages
     var salRe = /salar|wages|payroll/i;
     function salOf(m) { var s = 0, mp = cats[m.month]; Object.keys(mp.amt).forEach(function (k) { if (salRe.test(mp.label[k])) s += mp.amt[k]; }); return s; }
@@ -3775,19 +3792,23 @@
       if (down.length) add('positive', 6, down.length + ' expense line' + (down.length === 1 ? ' is' : 's are') + ' well below usual', names(down) + '.', evLines(down));
     }
 
+    kind = 'data';
     // --- Entries that deserve a second look
     var unalloc = [];
     Object.keys(curCats.amt).forEach(function (k) { if (/unallocated|suspense|uncategori[sz]ed|ask my accountant/i.test(curCats.label[k]) && Math.abs(curCats.amt[k]) >= INS.UNALLOC_MIN) unalloc.push([curCats.label[k], money(curCats.amt[k])]); });
     if (unalloc.length) add('check', 2, 'Unallocated entries in ' + L, 'Money sitting in an "unallocated" line has not been coded to a proper account, so profit can be misstated until it is. Ask the bookkeeper to allocate it.', { head: ['Line', L], rows: unalloc });
     var otherInc = [], otherTotal = 0;
     Object.keys(curCats.amt).forEach(function (k) { if (/^other income:/i.test(curCats.label[k]) && curCats.amt[k] < 0) { otherInc.push([curCats.label[k].replace(/^other income:\s*/i, ''), money(-curCats.amt[k])]); otherTotal += -curCats.amt[k]; } });
+    kind = 'gp';
     if (otherTotal > 0 && c.gp > 0 && otherTotal / c.gp >= INS.OTHER_INC_PCT) add('check', 4, 'Other income of ' + money(otherTotal) + ' is lifting the bottom line', 'That is ' + Math.round(otherTotal / c.gp * 100) + '% of ' + L + ' gross profit and it is netted off the expenses. Make sure it is genuine and not simply sales that were posted to the wrong account.', { head: ['Other income', L], rows: otherInc });
+    kind = 'exp';
     var biggest = Object.keys(curCats.amt).filter(function (k) { return curCats.amt[k] > 0; }).sort(function (a, b) { return curCats.amt[b] - curCats.amt[a]; })[0];
     if (biggest && c.totalExpenses > 0) {
       var topFive = Object.keys(curCats.amt).filter(function (k) { return curCats.amt[k] > 0; }).sort(function (a, b) { return curCats.amt[b] - curCats.amt[a]; }).slice(0, 5);
       add('info', 10, 'Biggest expense: ' + curCats.label[biggest], money(curCats.amt[biggest]) + ' is ' + Math.round(curCats.amt[biggest] / c.totalExpenses * 100) + '% of ' + L + ' expenses.', { head: ['Top expense lines', L, '% of expenses'], rows: topFive.map(function (k) { return [curCats.label[k], money(curCats.amt[k]), Math.round(curCats.amt[k] / c.totalExpenses * 100) + '%']; }) });
     }
 
+    kind = 'data';
     // --- Is the data complete?
     var gaps = data.months.filter(function (m) { return !fyRowFor(m, entityKey).hasData && m.month < cur.month; });
     if (gaps.length) add('check', 5, 'No figures for ' + gaps.map(function (m) { return monthLabel(m.month); }).join(', '), 'These months before ' + L + ' are empty, so averages and "usual" only use the months that were loaded. Ignore this if the company was not trading then; otherwise load them in Settings.', null);
@@ -3816,7 +3837,7 @@
           var usual = pr.reduce(function (t, r) { return t + r.nettProfit; }, 0) / pr.length;
           movers.push({ name: e.name, now: cE.nettProfit, usual: usual, diff: cE.nettProfit - usual });
         });
-        if (movers.length >= 2) {
+        if (movers.length >= 2 && !sharedCombined) {
           movers.sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
           var m0 = movers[0];
           add('info', 5, 'Biggest mover in net profit: ' + m0.name + ' (' + (m0.diff > 0 ? '+' : '') + money(m0.diff) + ')', 'Compared with each company\'s own usual month. This is where to look first for the reason Combined moved.', { head: ['Company', L, 'Usual', 'Change'], rows: movers.map(function (x) { return [x.name, money(x.now), money(x.usual), (x.diff > 0 ? '+' : '') + money(x.diff)]; }) });
@@ -3824,8 +3845,47 @@
       }
     }
 
+    // §198 shared cost of sales: on Jhb / Veg / Pyroca's own tab gross and net profit are not real, so only turnover
+    // and expenses are judged there; the profit insights are on Combined.
+    if (sharedTab) {
+      var sharedNames = sharedHere.map(entName).join(', ').replace(/, ([^,]*)$/, ' and $1');
+      items = items.filter(function (i) { return i.kind !== 'gp' && i.kind !== 'net'; }).map(function (i) {
+        if (i.kind !== 'ytd') return i;
+        return { level: 'info', prio: 8, kind: 'ytd', seq: i.seq, title: 'Year to date: turnover of ' + money(fy.turnover),
+          text: 'Over ' + rows.length + ' reported month' + (rows.length === 1 ? '' : 's') + '. Gross and net profit are on the Combined tab.',
+          ev: { head: ['', 'Financial year to date'], rows: [['Turnover', money(fy.turnover)], ['Expenses', money(fy.totalExpenses)]] } };
+      });
+      kind = 'note';
+      add('info', 1, sharedNames + ' share one cost of sales account', 'So gross profit and net profit only mean something for the three together: see the Combined tab. This tab only judges turnover and expenses.', null);
+    }
+    if (sharedCombined && havePrior) {
+      var tMovers = [];
+      state.entities.forEach(function (e) {
+        var cE = cur.entities[e.key];
+        if (!cE || !cE.hasData) return;
+        var pr = prior.map(function (m) { return m.entities[e.key]; }).filter(function (r) { return r && r.hasData; });
+        if (!pr.length) return;
+        var usual = pr.reduce(function (t, r) { return t + r.turnover; }, 0) / pr.length;
+        tMovers.push({ name: e.name, now: cE.turnover, usual: usual, diff: cE.turnover - usual });
+      });
+      if (tMovers.length >= 2 && tMovers.some(function (x) { return Math.abs(x.diff) >= 1; })) {
+        tMovers.sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
+        kind = 'combined';
+        add('info', 5, 'Biggest mover in turnover: ' + tMovers[0].name + ' (' + (tMovers[0].diff > 0 ? '+' : '') + money(tMovers[0].diff) + ')', 'Compared with each company\'s own usual month. Profit is not split per company because the three share one cost of sales account.', { head: ['Company', L, 'Usual', 'Change'], rows: tMovers.map(function (x) { return [x.name, money(x.now), money(x.usual), (x.diff > 0 ? '+' : '') + money(x.diff)]; }) });
+      }
+    }
+    // §198 Cape Town: a customer invoiced only once it pays makes turnover (and so profit) swing with its payments.
+    if (paidWhen) {
+      items.forEach(function (i) {
+        if (i.kind !== 'turnover' && i.kind !== 'gp' && i.kind !== 'net') return;
+        if (i.level === 'concern') i.level = 'check';
+        if (i.level === 'check') i.text += ' ' + paidWhen + ' is only invoiced once it has paid, so this can be timing rather than trade.';
+      });
+      kind = 'note';
+      add('info', 1, paidWhen + ' is invoiced only once it has paid', 'So ' + entName(oneKey) + '\'s turnover, gross profit and net profit go up and down with ' + paidWhen + '\'s payments. A low month can be timing, not trade.', null);
+    }
     var order = { concern: 0, check: 1, positive: 2, info: 3 };
-    items.sort(function (a, b) { return (order[a.level] - order[b.level]) || (a.prio - b.prio) || (a.seq - b.seq); });
+    items.sort(function (a, b) { return ((a.kind === 'note' ? 0 : 1) - (b.kind === 'note' ? 0 : 1)) || (order[a.level] - order[b.level]) || (a.prio - b.prio) || (a.seq - b.seq); });   // §198 the notes explain the rest: first
     return { rows: rows.length, latest: cur.month, items: items };
   }
 
