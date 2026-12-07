@@ -2207,7 +2207,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-07.295-leave-cancel-fit';
+  var FRONTEND_BUILD = '2026-12-07.296-last-half-day';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -8791,7 +8791,7 @@
     table.innerHTML = '<thead><tr><th style="text-align:left;">Employee</th><th style="text-align:left;">Department</th><th>Entitlement</th><th>Annual used</th><th title="Built up so far minus used. Unused leave is forfeited on 31 December.">Available now</th><th>Sick</th><th>Family resp.</th><th>Other</th><th>In December</th></tr></thead><tbody>' +
       (list.length ? list.map(function (pp, i) {
         var av = leaveAvail_(pp);
-        var left = pp.linked ? leaveDays_(av) : '—';
+        var left = pp.linked ? (pp.lastHalfDay && av === 0 ? '½' : leaveDays_(av)) : '—';   // §202 the last half day
         var leftStyle = av < 0 ? 'color:var(--critical); font-weight:700;' : (av >= 10 ? 'font-weight:700;' : '');
         return '<tr><td style="text-align:left;"><button type="button" class="linklike" data-leave-person="' + d.people.indexOf(pp) + '" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;">' + esc(pp.name) + '</button></td>' +
           '<td style="text-align:left;">' + esc(pp.department || '') + '</td><td>' + entCell(pp) + '</td><td>' + leaveDays_(pp.annual) + '</td><td style="' + leftStyle + '">' + left + '</td>' +
@@ -8825,7 +8825,7 @@
       return Number(m[3]) + '&nbsp;' + MON[Number(m[2]) - 1] + '&nbsp;' + m[1] + (whole ? '' : ', ' + t);
     };
     document.getElementById('casual-weeks-title').textContent = pp.name + ' — leave ' + leaveState.data.year;
-    document.getElementById('casual-weeks-sub').innerHTML = esc(pp.department || '') + (pp.linked ? ' · annual leave ' + leaveDays_(pp.annual) + ' of ' + leaveDays_(pp.entitlement) + ' days used, ' + leaveDays_(leaveAvail_(pp)) + ' available now' +
+    document.getElementById('casual-weeks-sub').innerHTML = esc(pp.department || '') + (pp.linked ? ' · annual leave ' + leaveDays_(pp.annual) + ' of ' + leaveDays_(pp.entitlement) + ' days used, ' + (pp.lastHalfDay && leaveAvail_(pp) === 0 ? 'half a day available now (only as a half day)' : leaveDays_(leaveAvail_(pp)) + ' available now') +
         (pp.firstYear ? ' · first year (started ' + esc(pp.startDate) + '): ' + pp.monthlyAccrual + ' days per completed month, ' + leaveDays_(pp.accrued) + ' built up so far' : '') : ' · not linked to a payroll employee yet');
     document.getElementById('casual-weeks-body').innerHTML = pp.records.length
       ? '<table class="data-table" id="leave-detail-table"><thead><tr><th style="text-align:left;">From</th><th style="text-align:left;">To</th><th style="text-align:left;">Type</th><th>Days</th><th style="text-align:left;">Source</th><th></th></tr></thead><tbody>' +
@@ -8887,7 +8887,8 @@
     var P = e && (d.people || []).filter(function (x) { return x.employeeId === e.id; })[0];
     var annual = /annual/i.test(document.getElementById('lc-type').value || '');
     document.getElementById('lc-days').textContent = (!from ? '' : (half ? 'Half a day.' : n + ' weekday' + (n === 1 ? '' : 's') + ' (public holidays are left out when counted).')) +
-      (annual && P ? ' Annual leave left: ' + P.annualLeft + ' day' + (P.annualLeft === 1 ? '' : 's') + (from && !half && n > P.annualLeft ? ': the days over it can only be saved as Unpaid Leave.' : '.') : '');
+      (annual && P ? (P.lastHalfDay && P.annualLeft === 0 ? ' Annual leave left: half a day, which can only be taken as a half day' + (from && !half ? ': tick Half day, or the day is saved as Unpaid Leave.' : '.')   // §202
+        : ' Annual leave left: ' + P.annualLeft + ' day' + (P.annualLeft === 1 ? '' : 's') + (from && !half && n > P.annualLeft ? ': the days over it can only be saved as Unpaid Leave.' : '.')) : '');
     // §163 sick / family responsibility limits (BCEA), asked from the server
     var typeV = document.getElementById('lc-type').value || '', sick = /sick/i.test(typeV), fam = /family/i.test(typeV), lim = document.getElementById('lc-limit');
     document.getElementById('lc-cert-wrap').style.display = sick ? 'flex' : 'none';
