@@ -2207,7 +2207,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-07.296-last-half-day';
+  var FRONTEND_BUILD = '2026-12-07.297-bonus-draft';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -2220,7 +2220,7 @@
   // company group (see SETUP.md), and login/bootstrap/changePassword happen
   // before a group is even chosen.
   var GROUP_SCOPED_ACTIONS = {
-    getBonusCalc: true, applyBonus: true,   // §199
+    getBonusCalc: true, applyBonus: true, saveBonusDraft: true,   // §199, §203
     getFinancialYear: true, getFiscalYears: true,
     getPayroll: true, addEmployee: true, updateEmployee: true, saveJobRoles: true, dischargeEmployee: true, rehireEmployee: true, editDischargeDate: true, getCasualInsights: true, getEmploymentHistory: true, setPayrollAdjustmentStatus: true,
     runPayroll: true, getPayrollRun: true, getIrp5: true, getPayslip: true, importPayrollHistory: true, getEmployerRecon: true,
@@ -3166,7 +3166,7 @@
     if (y && !y.value) y.value = String(new Date().getFullYear());
     if (bonusState.group !== state.companyGroup || !bonusState.res) {
       bonusState = { res: null, tile: 'eligible', typed: {}, notes: {}, group: state.companyGroup, recalc: false };
-      loadBonus_('open');   // shows what is already in December pay (if anything) at the % typed
+      loadBonus_('open');   // the saved draft if there is one (§203), else what is already in December pay at the % typed
     }
   }
   function bonusParams_() {
@@ -3182,15 +3182,34 @@
     var p = bonusParams_();
     if (!(Number(p.pct) >= 0) || p.pct === '') { bonusMsg_('Type the bonus percentage first.', false); return Promise.resolve(); }
     if (mode === 'calc') bonusState.recalc = true;
-    if (mode === 'open') bonusState.recalc = false;
+    if (mode === 'open') { bonusState.recalc = false; p.useDraft = '1'; }
     if (bonusState.recalc) p.recalc = '1';
     if (mode === 'retax' && Object.keys(bonusState.typed).length) p.amounts = JSON.stringify(bonusState.typed);
     else bonusState.typed = {};
     document.getElementById('bonus-out').innerHTML = '<p class="panel-note">Working it out…</p>';
     return callApi('getBonusCalc', p).then(function (res) {
       if (!res || res.ok === false) { document.getElementById('bonus-out').innerHTML = '<p class="panel-note" style="color:var(--critical);">' + esc((res && res.error) || 'Could not work it out.') + '</p>'; return; }
+      if (mode === 'open' && res.draft) {   // §203 carry on from the saved progress
+        document.getElementById('bonus-pct').value = String(res.pct);
+        document.getElementById('bonus-absent').value = String(res.absentFactor);
+        bonusState.typed = Object.assign({}, res.draft.amounts || {}); bonusState.notes = Object.assign({}, res.draft.notes || {});
+        bonusState.recalc = !!res.recalc;
+      }
       bonusState.res = res; bonusState.group = state.companyGroup; renderBonus_();
     });
+  }
+  function bonusSaveDraft_(btn, clear) {
+    var p = bonusParams_();
+    if (clear) p.clear = '1';
+    else { p.amounts = JSON.stringify(bonusState.typed); p.notes = JSON.stringify(bonusState.notes); }
+    var label = btn.textContent; btn.disabled = true; btn.textContent = clear ? 'Discarding…' : 'Saving…';
+    return callApi('saveBonusDraft', p).then(function (r) {
+      btn.disabled = false; btn.textContent = label;
+      if (!r || r.ok === false) { bonusMsg_((r && r.error) || 'Could not save.', false); return; }
+      bonusState.res.draft = r.draft || null;
+      bonusMsg_(clear ? 'Saved progress discarded.' : 'Progress saved. Nothing is in December pay until you press Add to December pay.', true);
+      renderBonus_();
+    }).catch(function () { btn.disabled = false; btn.textContent = label; bonusMsg_('Network error: not saved.', false); });
   }
   function renderBonus_() {
     var res = bonusState.res, out = document.getElementById('bonus-out');
@@ -3217,6 +3236,11 @@
       return '<button type="button" class="kpi-card" data-bonus-tile="' + t[0] + '" style="--dot:' + t[4] + ';' + (tile === t[0] ? 'outline:2px solid var(--brand);' : '') + '"><div class="label">' + t[1] + '</div><div class="big">' + t[2] + '</div><div class="cap">' + t[3] + '</div></button>';
     }).join('') + '</div>';
     h += '<p class="panel-note" style="margin:0 0 8px;">' + esc(res.pct) + '% of a month’s basic' + (Number(res.absentFactor) ? ', ' + esc(res.absentFactor) + ' day' + (Number(res.absentFactor) === 1 ? '' : 's') + ' of bonus off per absent day' : ', absent days not taken off') + '. Showing ' + shown.length + ' of ' + rows.length + ' · <a href="#" data-bonus-tile-link="all">show everyone</a></p>';
+    if (res.draft) {   // §203
+      var dm = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(res.draft.savedAt || ''), when = dm ? Number(dm[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(dm[2]) - 1] + ' ' + dm[4] : esc(res.draft.savedAt || '');
+      h += '<p id="bonus-draft-line" style="margin:0 0 8px; font-size:12.5px; padding:6px 10px; border-radius:8px; background:color-mix(in srgb, var(--warning) 16%, transparent);">Progress saved ' + when + ' by ' + esc(res.draft.savedBy) +
+        ' (' + Object.keys(res.draft.amounts || {}).length + ' amount' + (Object.keys(res.draft.amounts || {}).length === 1 ? '' : 's') + ' typed). Not in December pay yet.' + (state.readOnly ? '' : ' · <a href="#" id="bonus-draft-discard">Discard</a>') + '</p>';
+    }
     h += '<div style="overflow-x:auto;"><table class="data-table" id="bonus-table"><thead><tr><th style="text-align:left;">Employee</th><th style="text-align:left;">Started</th><th>Months</th><th>Basic</th><th>Bonus for the year</th><th>Absent</th><th>Worked out</th><th>Pay</th><th>PAYE</th><th>They get</th><th style="text-align:left;">Note</th></tr></thead><tbody>' +
       shown.map(function (r) {
         var typed = bonusState.typed.hasOwnProperty(r.employeeId);
@@ -3235,6 +3259,7 @@
       }).join('') + '</tbody></table></div>';
     h += '<div class="toolbar" style="margin:10px 0 0; gap:8px; flex-wrap:wrap;">' +
       '<button type="button" class="btn secondary" id="bonus-retax-btn">Update tax for typed amounts</button>' +
+      (state.readOnly ? '' : '<button type="button" class="btn secondary" id="bonus-draft-btn">Save progress</button>') +
       (state.readOnly ? '' : '<button type="button" class="btn" id="bonus-apply-btn">Add to December ' + esc(res.year) + ' pay</button>') +
       '<span class="hint" style="margin:0; align-self:center;">Adds or replaces one Bonus line per person in Pay Adjustments for ' + esc(monthLabel(res.month)) + '. R0 removes it. Run payroll for December afterwards.</span></div>';
     out.innerHTML = h;
@@ -3249,6 +3274,10 @@
     });
     Array.prototype.forEach.call(out.querySelectorAll('[data-bonus-note]'), function (inp) { inp.addEventListener('input', function () { bonusState.notes[inp.getAttribute('data-bonus-note')] = inp.value; }); });
     document.getElementById('bonus-retax-btn').addEventListener('click', function () { loadBonus_('retax'); });
+    var db = document.getElementById('bonus-draft-btn');
+    if (db) db.addEventListener('click', function () { bonusSaveDraft_(db, false); });
+    var dd = document.getElementById('bonus-draft-discard');
+    if (dd) dd.addEventListener('click', function (ev) { ev.preventDefault(); if (confirm('Discard the saved progress? What is already in December pay stays.')) bonusSaveDraft_(dd, true); });
     var ap = document.getElementById('bonus-apply-btn');
     if (ap) ap.addEventListener('click', function () {
       // Everyone with an amount, plus anyone already in December pay (so R0 removes them)
