@@ -1819,6 +1819,10 @@
             <label class="bonus-lbl">Days of bonus off per absent day<input type="number" id="bonus-absent" min="0" max="10" step="0.5" value="1" style="width:120px;"></label>
             <button type="button" class="btn" id="bonus-calc-btn">Work it out</button>
           </div>
+          <div id="bonus-deptpct-wrap" style="display:none; margin:0 0 10px;">
+            <button type="button" class="btn secondary" id="bonus-deptpct-toggle" aria-expanded="false" style="padding:6px 12px; font-size:13px;">Different % per department</button>
+            <div id="bonus-deptpct" style="display:none; margin-top:8px;"></div>
+          </div>
           <div id="bonus-msg" class="save-status" style="margin:0 0 8px;"></div>
           <div id="bonus-filters" class="toolbar" style="display:none; margin:0 0 8px;">
             <select id="bonus-dept" style="min-width:200px; max-width:260px;"><option value="">All departments</option></select>
@@ -2216,7 +2220,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-07.299-bonus-input-style';
+  var FRONTEND_BUILD = '2026-12-07.300-bonus-dept-pct';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -3174,13 +3178,45 @@
     var y = document.getElementById('bonus-year');
     if (y && !y.value) y.value = String(new Date().getFullYear());
     if (bonusState.group !== state.companyGroup || !bonusState.res) {
-      bonusState = { res: null, tile: 'eligible', typed: {}, notes: {}, group: state.companyGroup, recalc: false, dept: '', q: '' };
+      bonusState = { res: null, tile: 'eligible', typed: {}, notes: {}, group: state.companyGroup, recalc: false, dept: '', q: '', deptPct: {} };
       var bq0 = document.getElementById('bonus-q'); if (bq0) bq0.value = '';   // §204 filters start empty per company
       loadBonus_('open');   // the saved draft if there is one (§203), else what is already in December pay at the % typed
     }
   }
   function bonusParams_() {
-    return { year: document.getElementById('bonus-year').value, pct: document.getElementById('bonus-pct').value, absentFactor: document.getElementById('bonus-absent').value };
+    return { year: document.getElementById('bonus-year').value, pct: document.getElementById('bonus-pct').value, absentFactor: document.getElementById('bonus-absent').value, deptPct: JSON.stringify(bonusDeptPctClean_(bonusState.deptPct)) };
+  }
+  // §206 different % per department: {department: %}, blank = the main %
+  function bonusDeptPctClean_(o) {
+    var out = {}; Object.keys(o || {}).sort().forEach(function (k) { var v = o[k]; if (v !== '' && v !== null && v !== undefined && isFinite(Number(v))) out[k] = Number(v); }); return out;
+  }
+  function renderBonusDeptPct_() {
+    var res = bonusState.res, wrap = document.getElementById('bonus-deptpct-wrap'), box = document.getElementById('bonus-deptpct'), tg = document.getElementById('bonus-deptpct-toggle');
+    if (!wrap || !res) return;
+    var depts = []; res.rows.forEach(function (r) { if (r.department && depts.indexOf(r.department) === -1) depts.push(r.department); });
+    Object.keys(bonusState.deptPct || {}).forEach(function (d) { if (depts.indexOf(d) === -1) depts.push(d); });
+    depts.sort();
+    var main = document.getElementById('bonus-pct').value;
+    wrap.style.display = state.readOnly && !Object.keys(bonusDeptPctClean_(bonusState.deptPct)).length ? 'none' : 'block';
+    box.innerHTML = '<p class="hint" style="margin:0 0 6px;">Leave a box empty to use the main ' + esc(main) + '%. Press <strong>Work it out</strong> to use them; Save progress keeps them.</p>' +
+      '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:6px 14px;">' + depts.map(function (d) {
+        var v = bonusState.deptPct.hasOwnProperty(d) ? bonusState.deptPct[d] : '';
+        return '<label style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px;"><span>' + esc(d) + '</span><span style="white-space:nowrap;"><input type="number" min="0" max="300" step="1" data-bonus-deptpct="' + esc(d) + '" value="' + esc(String(v)) + '" placeholder="' + esc(main) + '" style="width:80px; text-align:right;"' + (state.readOnly ? ' disabled' : '') + '> %</span></label>';
+      }).join('') + '</div>';
+    var n = Object.keys(bonusDeptPctClean_(bonusState.deptPct)).length;
+    tg.textContent = 'Different % per department' + (n ? ' (' + n + ' set)' : '');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-bonus-deptpct]'), function (inp) {
+      inp.addEventListener('input', function () {
+        var d = inp.getAttribute('data-bonus-deptpct');
+        if (inp.value === '') delete bonusState.deptPct[d]; else bonusState.deptPct[d] = inp.value;
+        var k = Object.keys(bonusDeptPctClean_(bonusState.deptPct)).length;
+        tg.textContent = 'Different % per department' + (k ? ' (' + k + ' set)' : '');
+      });
+    });
+  }
+  function bonusParamsChanged_() {   // §206 the % boxes changed since the table was worked out
+    var res = bonusState.res, p = bonusParams_();
+    return !res || Number(p.pct) !== Number(res.pct) || Number(p.absentFactor) !== Number(res.absentFactor) || p.deptPct !== JSON.stringify(bonusDeptPctClean_(res.deptPct));
   }
   function bonusMsg_(text, ok) {
     var el = document.getElementById('bonus-msg');
@@ -3205,7 +3241,9 @@
         bonusState.typed = Object.assign({}, res.draft.amounts || {}); bonusState.notes = Object.assign({}, res.draft.notes || {});
         bonusState.recalc = !!res.recalc;
       }
-      bonusState.res = res; bonusState.group = state.companyGroup; renderBonus_();
+      bonusState.res = res; bonusState.group = state.companyGroup;
+      bonusState.deptPct = {}; Object.keys(res.deptPct || {}).forEach(function (d) { bonusState.deptPct[d] = String(res.deptPct[d]); });   // §206 what the server used
+      renderBonusDeptPct_(); renderBonus_();
     });
   }
   function bonusSaveDraft_(btn, clear) {
@@ -3260,7 +3298,8 @@
     var h = '<div class="kpi-grid casual-tiles" style="margin:6px 0 10px;">' + defs.map(function (t) {
       return '<button type="button" class="kpi-card" data-bonus-tile="' + t[0] + '" style="--dot:' + t[4] + ';' + (tile === t[0] ? 'outline:2px solid var(--brand);' : '') + '"><div class="label">' + t[1] + '</div><div class="big">' + t[2] + '</div><div class="cap">' + t[3] + '</div></button>';
     }).join('') + '</div>';
-    h += '<p class="panel-note" style="margin:0 0 8px;">' + esc(res.pct) + '% of a month’s basic' + (Number(res.absentFactor) ? ', ' + esc(res.absentFactor) + ' day' + (Number(res.absentFactor) === 1 ? '' : 's') + ' of bonus off per absent day' : ', absent days not taken off') + '. Showing ' + shown.length + ' of ' + rows.length + (filtered ? ' (filtered: tiles count only ' + esc(fDept || 'the search') + (fDept && fQ ? ' + search' : '') + '; Save progress and Add to December pay still cover everyone)' : '') + ' · <a href="#" data-bonus-tile-link="all">show everyone</a></p>';
+    var dpk = Object.keys(res.deptPct || {}).sort();
+    h += '<p class="panel-note" style="margin:0 0 8px;">' + esc(res.pct) + '% of a month’s basic' + (dpk.length ? ' (' + dpk.map(function (d) { return esc(d) + ' ' + esc(res.deptPct[d]) + '%'; }).join(', ') + ')' : '') + (Number(res.absentFactor) ? ', ' + esc(res.absentFactor) + ' day' + (Number(res.absentFactor) === 1 ? '' : 's') + ' of bonus off per absent day' : ', absent days not taken off') + '. Showing ' + shown.length + ' of ' + rows.length + (filtered ? ' (filtered: tiles count only ' + esc(fDept || 'the search') + (fDept && fQ ? ' + search' : '') + '; Save progress and Add to December pay still cover everyone)' : '') + ' · <a href="#" data-bonus-tile-link="all">show everyone</a></p>';
     if (res.draft) {   // §203
       var dm = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(res.draft.savedAt || ''), when = dm ? Number(dm[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(dm[2]) - 1] + ' ' + dm[4] : esc(res.draft.savedAt || '');
       h += '<p id="bonus-draft-line" style="margin:0 0 8px; font-size:12.5px; padding:6px 10px; border-radius:8px; background:color-mix(in srgb, var(--warning) 16%, transparent);">Progress saved ' + when + ' by ' + esc(res.draft.savedBy) +
@@ -3275,7 +3314,7 @@
           '<td style="text-align:left;">' + esc(r.started || '—') + '</td>' +
           '<td>' + (r.months === null ? '—' : r.months) + (r.eligible ? '' : '<div class="hint" style="margin:0; white-space:normal; max-width:170px;">' + esc(r.reason) + '</div>') + '</td>' +
           '<td>' + moneyExact(r.salary) + '</td>' +
-          '<td>' + (r.eligible ? moneyExact(r.proRata) + (r.months < 12 ? '<div class="hint" style="margin:0;">' + r.months + '/12 of ' + moneyExact(r.full) + '</div>' : '') : '—') + '</td>' +
+          '<td>' + (r.eligible ? moneyExact(r.proRata) + (r.months < 12 ? '<div class="hint" style="margin:0;">' + r.months + '/12 of ' + moneyExact(r.full) + '</div>' : '') + (r.pct !== undefined && Number(r.pct) !== Number(res.pct) ? '<div class="hint" style="margin:0;">' + esc(r.pct) + '% for ' + esc(r.department) + '</div>' : '') : '—') + '</td>' +
           '<td>' + (r.absentDays ? r.absentDays + ' day' + (r.absentDays === 1 ? '' : 's') + (r.absentLess ? '<div class="hint" style="margin:0;">− ' + moneyExact(r.absentLess) + '</div>' : '') : '—') + (r.eligible && r.reason ? '<div class="hint" style="margin:0; color:var(--warning); white-space:normal; max-width:160px;">' + esc(r.reason) + '</div>' : '') + '</td>' +
           '<td>' + moneyExact(r.calculated) + '</td>' +
           '<td><input type="number" min="0" step="0.01" data-bonus-amt="' + esc(r.employeeId) + '" value="' + r.pay.toFixed(2) + '" style="width:92px; text-align:right;' + (typed ? ' outline:2px solid var(--warning);' : '') + '"' + (state.readOnly ? ' disabled' : '') + '>' + tag + other + '</td>' +
@@ -3307,6 +3346,7 @@
     if (ap) ap.addEventListener('click', function () {
       // Everyone with an amount, plus anyone already in December pay (so R0 removes them)
       // §204: always everyone, whatever department / name filter is on
+      if (bonusParamsChanged_()) { bonusMsg_('The % changed since the table was worked out: press Work it out first, then check the amounts.', false); return; }
       var list = allRows.filter(function (r) { return r.pay > 0 || r.applied !== null; }).map(function (r) { return { employeeId: r.employeeId, amount: r.pay, note: bonusState.notes[r.employeeId] || '' }; });
       if (!list.length) { bonusMsg_('Nobody has a bonus to add.', false); return; }
       var total = list.reduce(function (t, x) { return t + x.amount; }, 0);
@@ -3327,6 +3367,8 @@
     var bd = document.getElementById('bonus-dept'), bq = document.getElementById('bonus-q');   // §204
     if (bd) bd.addEventListener('change', function () { bonusState.dept = bd.value; renderBonus_(); });
     if (bq) bq.addEventListener('input', function () { bonusState.q = bq.value; renderBonus_(); });
+    var dt = document.getElementById('bonus-deptpct-toggle'), dbx = document.getElementById('bonus-deptpct');   // §206
+    if (dt) dt.addEventListener('click', function () { var open = dbx.style.display === 'none'; dbx.style.display = open ? 'block' : 'none'; dt.setAttribute('aria-expanded', open ? 'true' : 'false'); });
   })();
 
   // ================= PAYROLL SUB-TABS =================
