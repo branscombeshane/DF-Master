@@ -2207,7 +2207,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-07.294-bonus';
+  var FRONTEND_BUILD = '2026-12-07.295-leave-cancel-fit';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -7546,7 +7546,15 @@
       if (opt.absence) return;
       var code = offCode(), dt = (datesNow()[0] || ''), o = discOff_(code);
       document.getElementById('disc-off-rule').innerHTML = code ? esc('Rule: ' + o.rule) + (code === 'ABS' || code === 'ABSCOND' ? '<br><strong style="color:var(--warning);">Only for absences the clock system did not record</strong> (not on BioTime, walked off during the shift, abscondment you know of before Absent Management). Days confirmed in Absent Management appear on the Discipline page by themselves; use those instead.' + (code === 'ABS' ? ' 3 or more work days in a row: choose Abscondment.' : '') : '') : '';
-      if (!code || !dt) { suggested = ''; fillKinds(); return; }
+      if (!code) { suggested = ''; fillKinds(); return; }
+      if (!dt) {
+        // Shane, 7 Dec 2026: before the date is in, start from the code's first step for this offence (theft = hearing),
+        // never from the first item in the list (counselling). The date then checks for warnings still running.
+        suggested = code === 'ABSCOND' ? 'abscond' : o.cat === 'incapacity' ? (code === 'POORPERF' ? 'pip' : 'enquiry') : ['verbal', 'verbal', 'written', 'final', 'hearing'][Math.min(4, Math.max(0, Number(o.start) || 0))];
+        document.getElementById('disc-next-title').textContent = 'Next step: ' + d.labels[suggested];
+        document.getElementById('disc-next-why').textContent = 'The disciplinary code starts this offence here. Fill in the incident date: a warning still running for a similar offence can make it higher.';
+        fillKinds(); return;
+      }
       document.getElementById('disc-next-why').textContent = 'Working out the next step…';
       callApi('getDisciplineSuggest', { employeeId: x.employeeId, offence: code, date: dt, dateTo: datesNow()[datesNow().length - 1] }).then(function (res) {
         if (!res || !res.ok) { document.getElementById('disc-next-why').textContent = (res && res.error) || ''; return; }
@@ -8807,18 +8815,26 @@
   }
   function openLeaveDetail_(pp) {
     if (!pp) return;
-    var fmt = function (s) { return esc(casualStamp_(s.length === 16 ? s + ':00' : s)); };
+    // Shane, 7 Dec 2026: dates only ("2 Jan 2026"); a time only when it is not the whole day, so the Cancel button fits
+    var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var fmt = function (s, isEnd) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(String(s || ''));
+      if (!m) return esc(s || '');
+      var t = m[4] ? m[4] + ':' + m[5] : '';
+      var whole = !t || t === (isEnd ? '23:59' : '00:00') || (isEnd && t === '00:00');
+      return Number(m[3]) + '&nbsp;' + MON[Number(m[2]) - 1] + '&nbsp;' + m[1] + (whole ? '' : ', ' + t);
+    };
     document.getElementById('casual-weeks-title').textContent = pp.name + ' — leave ' + leaveState.data.year;
     document.getElementById('casual-weeks-sub').innerHTML = esc(pp.department || '') + (pp.linked ? ' · annual leave ' + leaveDays_(pp.annual) + ' of ' + leaveDays_(pp.entitlement) + ' days used, ' + leaveDays_(leaveAvail_(pp)) + ' available now' +
         (pp.firstYear ? ' · first year (started ' + esc(pp.startDate) + '): ' + pp.monthlyAccrual + ' days per completed month, ' + leaveDays_(pp.accrued) + ' built up so far' : '') : ' · not linked to a payroll employee yet');
     document.getElementById('casual-weeks-body').innerHTML = pp.records.length
-      ? '<table class="data-table"><thead><tr><th style="text-align:left;">From</th><th style="text-align:left;">To</th><th style="text-align:left;">Type</th><th>Days counted</th><th style="text-align:left;">Source</th><th></th></tr></thead><tbody>' +
+      ? '<table class="data-table" id="leave-detail-table"><thead><tr><th style="text-align:left;">From</th><th style="text-align:left;">To</th><th style="text-align:left;">Type</th><th>Days</th><th style="text-align:left;">Source</th><th></th></tr></thead><tbody>' +
         pp.records.map(function (r) {
           var src = r.source === 'app'
             ? 'Captured by ' + esc(r.capturedBy) + '<br><span class="hint" style="margin:0;">signed off by ' + esc(r.approvedBy) + (r.note ? ' · ' + esc(r.note) : '') + '</span>'
             : 'BioTime' + (r.note ? '<br><span class="hint" style="margin:0;">' + esc(r.note) + '</span>' : '');
-          return '<tr><td style="text-align:left;">' + (r.source === 'app' ? esc(r.start) : fmt(r.start)) + '</td><td style="text-align:left;">' + (r.source === 'app' ? esc(r.end) : fmt(r.end)) + '</td><td style="text-align:left;">' + esc(r.type) + '</td><td>' + leaveDays_(r.days) + '</td>' +
-            '<td style="text-align:left;">' + src + '</td><td>' + (r.source === 'app' ? '<button class="btn secondary small" type="button" data-leave-cancel="' + esc(r.id) + '">Cancel</button>' : '') + '</td></tr>';
+          return '<tr><td style="text-align:left;">' + fmt(r.start) + '</td><td style="text-align:left;">' + fmt(r.end, true) + '</td><td class="wrap" style="text-align:left;">' + esc(r.type) + '</td><td>' + leaveDays_(r.days) + '</td>' +
+            '<td class="wrap" style="text-align:left; min-width:160px;">' + src + '</td><td>' + (r.source === 'app' ? '<button class="btn secondary small" type="button" data-leave-cancel="' + esc(r.id) + '">Cancel</button>' : '') + '</td></tr>';
         }).join('') +
         '</tbody></table>'
       : '<p style="color:var(--text-muted);">No approved leave this year.</p>';
