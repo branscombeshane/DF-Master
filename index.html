@@ -624,6 +624,9 @@
   .save-status { font-size: 12px; color: var(--text-muted); margin-left: 10px; }
   .save-status.ok { color: var(--good); }
   .save-status.err { color: var(--critical); }
+  #payroll-sub-bonus .hint { font-size: 11px; color: var(--text-muted); }
+  #bonus-table td { text-align: right; vertical-align: top; }
+  #bonus-table input[type=number], #bonus-table input[type=text] { padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
 
   .cat-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--gridline); flex-wrap: wrap; }
   .cat-row input[type=text] { flex: 1; min-width: 140px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
@@ -1801,6 +1804,21 @@
         </div>
       </div>
 
+      <div class="payroll-subview" id="payroll-sub-bonus">
+        <div class="panel">
+          <h2>December bonus</h2>
+          <p class="panel-sub">Owner only. Eligible after <strong>6 completed months</strong> by 31 December (Date employed, or the last rehire). The bonus is a percentage of a month's <strong>basic on the roster</strong>; under 12 months it is &times; months worked &divide; 12. Each unpaid <strong>absent day</strong> in payroll this year takes off a day's worth of the bonus. You can change any amount before adding it to December's pay. It is taxed with SARS's bonus method, not as a normal month.</p>
+          <div class="toolbar" style="margin:0 0 10px; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+            <label style="display:flex; flex-direction:column; gap:3px; font-size:12.5px;">Year<input type="number" id="bonus-year" min="2020" max="2100" style="width:90px;"></label>
+            <label style="display:flex; flex-direction:column; gap:3px; font-size:12.5px;">Bonus (% of a month's basic)<input type="number" id="bonus-pct" min="0" max="300" step="1" value="100" style="width:120px;"></label>
+            <label style="display:flex; flex-direction:column; gap:3px; font-size:12.5px;">Days of bonus off per absent day<input type="number" id="bonus-absent" min="0" max="10" step="0.5" value="1" style="width:120px;"></label>
+            <button type="button" class="btn" id="bonus-calc-btn">Work it out</button>
+          </div>
+          <div id="bonus-msg" class="save-status" style="margin:0 0 8px;"></div>
+          <div id="bonus-out"><p class="panel-note">Loading…</p></div>
+        </div>
+      </div>
+
       <div class="payroll-subview" id="payroll-sub-casuals">
         <div class="panel" id="casual-ins-panel" style="display:none;">
           <button type="button" class="ins-head" id="casual-ins-toggle" aria-expanded="false" aria-controls="casual-ins-wrap">
@@ -2189,7 +2207,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-05.293-insights-shared-cos';
+  var FRONTEND_BUILD = '2026-12-07.294-bonus';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -2202,6 +2220,7 @@
   // company group (see SETUP.md), and login/bootstrap/changePassword happen
   // before a group is even chosen.
   var GROUP_SCOPED_ACTIONS = {
+    getBonusCalc: true, applyBonus: true,   // §199
     getFinancialYear: true, getFiscalYears: true,
     getPayroll: true, addEmployee: true, updateEmployee: true, saveJobRoles: true, dischargeEmployee: true, rehireEmployee: true, editDischargeDate: true, getCasualInsights: true, getEmploymentHistory: true, setPayrollAdjustmentStatus: true,
     runPayroll: true, getPayrollRun: true, getIrp5: true, getPayslip: true, importPayrollHistory: true, getEmployerRecon: true,
@@ -3138,6 +3157,120 @@
     if (key === 'sales' && hasSection('sales')) salesModule.show();
   }
 
+  // ================= DECEMBER BONUS (SETUP §199, Owner only) =================
+  // The server works it out (getBonusCalc) and writes the Bonus adjustments in the December pay month (applyBonus,
+  // Source bonus:<year>, replaced each time). Amounts typed here are sent back so the tax figures follow them.
+  var bonusState = { res: null, tile: 'eligible', typed: {}, notes: {}, group: null };
+  function openBonus_() {
+    var y = document.getElementById('bonus-year');
+    if (y && !y.value) y.value = String(new Date().getFullYear());
+    if (bonusState.group !== state.companyGroup || !bonusState.res) {
+      bonusState = { res: null, tile: 'eligible', typed: {}, notes: {}, group: state.companyGroup, recalc: false };
+      loadBonus_('open');   // shows what is already in December pay (if anything) at the % typed
+    }
+  }
+  function bonusParams_() {
+    return { year: document.getElementById('bonus-year').value, pct: document.getElementById('bonus-pct').value, absentFactor: document.getElementById('bonus-absent').value };
+  }
+  function bonusMsg_(text, ok) {
+    var el = document.getElementById('bonus-msg');
+    if (el) flashStatus(el, text, 'save-status ' + (ok ? 'ok' : 'err'), ok ? 8000 : 0);
+  }
+  // mode: 'open' = first look (Pay = what is already in December pay), 'calc' = Work it out (Pay = worked out),
+  // 'retax' = keep the typed amounts and the current mode, only redo the tax figures.
+  function loadBonus_(mode) {
+    var p = bonusParams_();
+    if (!(Number(p.pct) >= 0) || p.pct === '') { bonusMsg_('Type the bonus percentage first.', false); return Promise.resolve(); }
+    if (mode === 'calc') bonusState.recalc = true;
+    if (mode === 'open') bonusState.recalc = false;
+    if (bonusState.recalc) p.recalc = '1';
+    if (mode === 'retax' && Object.keys(bonusState.typed).length) p.amounts = JSON.stringify(bonusState.typed);
+    else bonusState.typed = {};
+    document.getElementById('bonus-out').innerHTML = '<p class="panel-note">Working it out…</p>';
+    return callApi('getBonusCalc', p).then(function (res) {
+      if (!res || res.ok === false) { document.getElementById('bonus-out').innerHTML = '<p class="panel-note" style="color:var(--critical);">' + esc((res && res.error) || 'Could not work it out.') + '</p>'; return; }
+      bonusState.res = res; bonusState.group = state.companyGroup; renderBonus_();
+    });
+  }
+  function renderBonus_() {
+    var res = bonusState.res, out = document.getElementById('bonus-out');
+    if (!res) return;
+    var T = res.totals, rows = res.rows, tile = bonusState.tile;
+    var notElig = rows.filter(function (r) { return !r.eligible; });
+    var differs = rows.filter(function (r) { return r.applied !== null ? Math.abs(r.applied - r.pay) > 0.004 : r.pay > 0; });
+    var absentRows = rows.filter(function (r) { return r.absentLess > 0; });
+    var defs = [
+      ['eligible', 'Eligible', T.eligible + ' of ' + T.people, '6+ months by 31 Dec ' + res.year, 'var(--good)'],
+      ['not', 'Not eligible', String(notElig.length), 'under 6 months or no start date', 'var(--text-muted)'],
+      ['absent', 'Absent days taken off', String(absentRows.length), absentRows.length ? money(absentRows.reduce(function (t, r) { return t + r.absentLess; }, 0)) + ' less' : 'nobody', 'var(--warning)'],
+      ['pay', 'Bonus to pay', money(T.pay), 'PAYE ' + money(T.paye) + ' · they get ' + money(T.afterTax), 'var(--brand)'],
+      ['changes', 'Not in December pay yet', String(differs.length), T.appliedPeople ? T.appliedPeople + ' already added (' + money(T.applied) + ')' : 'nothing added yet', 'var(--critical)']
+    ];
+    var shown = rows.filter(function (r) {
+      if (tile === 'eligible') return r.eligible || r.pay > 0;
+      if (tile === 'not') return !r.eligible;
+      if (tile === 'absent') return r.absentLess > 0;
+      if (tile === 'changes') return differs.indexOf(r) !== -1;
+      return r.pay > 0 || tile === 'all';
+    });
+    var h = '<div class="kpi-grid casual-tiles" style="margin:6px 0 10px;">' + defs.map(function (t) {
+      return '<button type="button" class="kpi-card" data-bonus-tile="' + t[0] + '" style="--dot:' + t[4] + ';' + (tile === t[0] ? 'outline:2px solid var(--brand);' : '') + '"><div class="label">' + t[1] + '</div><div class="big">' + t[2] + '</div><div class="cap">' + t[3] + '</div></button>';
+    }).join('') + '</div>';
+    h += '<p class="panel-note" style="margin:0 0 8px;">' + esc(res.pct) + '% of a month’s basic' + (Number(res.absentFactor) ? ', ' + esc(res.absentFactor) + ' day' + (Number(res.absentFactor) === 1 ? '' : 's') + ' of bonus off per absent day' : ', absent days not taken off') + '. Showing ' + shown.length + ' of ' + rows.length + ' · <a href="#" data-bonus-tile-link="all">show everyone</a></p>';
+    h += '<div style="overflow-x:auto;"><table class="data-table" id="bonus-table"><thead><tr><th style="text-align:left;">Employee</th><th style="text-align:left;">Started</th><th>Months</th><th>Basic</th><th>Bonus for the year</th><th>Absent</th><th>Worked out</th><th>Pay</th><th>PAYE</th><th>They get</th><th style="text-align:left;">Note</th></tr></thead><tbody>' +
+      shown.map(function (r) {
+        var typed = bonusState.typed.hasOwnProperty(r.employeeId);
+        var tag = r.applied !== null ? (Math.abs(r.applied - r.pay) > 0.004 ? '<div class="hint" style="margin:0; color:var(--critical);">in December pay: ' + moneyExact(r.applied) + '</div>' : '<div class="hint" style="margin:0; color:var(--good);">✓ in December pay</div>') : '';
+        var other = r.otherBonus ? '<div class="hint" style="margin:0; color:var(--warning);">+ ' + moneyExact(r.otherBonus) + ' other Bonus already in December</div>' : '';
+        return '<tr data-bonus-row="' + esc(r.employeeId) + '"><td style="text-align:left;">' + esc(r.name) + '<div class="hint" style="margin:0;">' + esc(r.department) + '</div></td>' +
+          '<td style="text-align:left;">' + esc(r.started || '—') + '</td>' +
+          '<td>' + (r.months === null ? '—' : r.months) + (r.eligible ? '' : '<div class="hint" style="margin:0; white-space:normal; max-width:170px;">' + esc(r.reason) + '</div>') + '</td>' +
+          '<td>' + moneyExact(r.salary) + '</td>' +
+          '<td>' + (r.eligible ? moneyExact(r.proRata) + (r.months < 12 ? '<div class="hint" style="margin:0;">' + r.months + '/12 of ' + moneyExact(r.full) + '</div>' : '') : '—') + '</td>' +
+          '<td>' + (r.absentDays ? r.absentDays + ' day' + (r.absentDays === 1 ? '' : 's') + (r.absentLess ? '<div class="hint" style="margin:0;">− ' + moneyExact(r.absentLess) + '</div>' : '') : '—') + (r.eligible && r.reason ? '<div class="hint" style="margin:0; color:var(--warning); white-space:normal; max-width:160px;">' + esc(r.reason) + '</div>' : '') + '</td>' +
+          '<td>' + moneyExact(r.calculated) + '</td>' +
+          '<td><input type="number" min="0" step="0.01" data-bonus-amt="' + esc(r.employeeId) + '" value="' + r.pay.toFixed(2) + '" style="width:92px; text-align:right;' + (typed ? ' outline:2px solid var(--warning);' : '') + '"' + (state.readOnly ? ' disabled' : '') + '>' + tag + other + '</td>' +
+          '<td>' + moneyExact(r.paye) + '</td><td><strong>' + moneyExact(r.afterTax) + '</strong></td>' +
+          '<td style="text-align:left;"><input type="text" maxlength="120" data-bonus-note="' + esc(r.employeeId) + '" value="' + esc(bonusState.notes[r.employeeId] || '') + '" placeholder="optional" style="width:110px;"' + (state.readOnly ? ' disabled' : '') + '></td></tr>';
+      }).join('') + '</tbody></table></div>';
+    h += '<div class="toolbar" style="margin:10px 0 0; gap:8px; flex-wrap:wrap;">' +
+      '<button type="button" class="btn secondary" id="bonus-retax-btn">Update tax for typed amounts</button>' +
+      (state.readOnly ? '' : '<button type="button" class="btn" id="bonus-apply-btn">Add to December ' + esc(res.year) + ' pay</button>') +
+      '<span class="hint" style="margin:0; align-self:center;">Adds or replaces one Bonus line per person in Pay Adjustments for ' + esc(monthLabel(res.month)) + '. R0 removes it. Run payroll for December afterwards.</span></div>';
+    out.innerHTML = h;
+    Array.prototype.forEach.call(out.querySelectorAll('[data-bonus-tile]'), function (b) { b.addEventListener('click', function () { bonusState.tile = b.getAttribute('data-bonus-tile'); renderBonus_(); }); });
+    Array.prototype.forEach.call(out.querySelectorAll('[data-bonus-tile-link]'), function (a) { a.addEventListener('click', function (ev) { ev.preventDefault(); bonusState.tile = 'all'; renderBonus_(); }); });
+    Array.prototype.forEach.call(out.querySelectorAll('[data-bonus-amt]'), function (inp) {
+      inp.addEventListener('change', function () {
+        var id = inp.getAttribute('data-bonus-amt'), v = Number(inp.value), r = rows.filter(function (x) { return x.employeeId === id; })[0];
+        if (!(v >= 0) || inp.value === '') { inp.value = r.pay.toFixed(2); return; }
+        bonusState.typed[id] = Math.round(v * 100) / 100; r.pay = bonusState.typed[id]; inp.style.outline = '2px solid var(--warning)';
+      });
+    });
+    Array.prototype.forEach.call(out.querySelectorAll('[data-bonus-note]'), function (inp) { inp.addEventListener('input', function () { bonusState.notes[inp.getAttribute('data-bonus-note')] = inp.value; }); });
+    document.getElementById('bonus-retax-btn').addEventListener('click', function () { loadBonus_('retax'); });
+    var ap = document.getElementById('bonus-apply-btn');
+    if (ap) ap.addEventListener('click', function () {
+      // Everyone with an amount, plus anyone already in December pay (so R0 removes them)
+      var list = rows.filter(function (r) { return r.pay > 0 || r.applied !== null; }).map(function (r) { return { employeeId: r.employeeId, amount: r.pay, note: bonusState.notes[r.employeeId] || '' }; });
+      if (!list.length) { bonusMsg_('Nobody has a bonus to add.', false); return; }
+      var total = list.reduce(function (t, x) { return t + x.amount; }, 0);
+      if (!confirm('Add the bonus for ' + list.filter(function (x) { return x.amount > 0; }).length + ' people (' + money(total) + ') to ' + monthLabel(res.month) + ' pay?\n\nEarlier bonus lines from this calculator for ' + res.year + ' are replaced.')) return;
+      var p = bonusParams_(); p.rows = JSON.stringify(list);
+      ap.disabled = true; ap.textContent = 'Adding…';
+      callApiWithOwnerUnlock('applyBonus', p).then(function (r2) {
+        if (!r2 || r2.ok === false) { bonusMsg_((r2 && r2.error) || 'Could not add the bonus.', false); ap.disabled = false; ap.textContent = 'Add to December ' + res.year + ' pay'; return; }
+        bonusState.res = r2; bonusState.typed = {}; bonusState.tile = 'eligible'; bonusState.recalc = false;
+        bonusMsg_('Saved: bonus in ' + monthLabel(r2.month) + ' pay for ' + r2.totals.appliedPeople + ' people' + (r2.rerunNeeded ? '. Re-run payroll for December.' : '.'), true);
+        renderBonus_();
+      });
+    });
+  }
+  (function () {
+    var b = document.getElementById('bonus-calc-btn');
+    if (b) b.addEventListener('click', function () { loadBonus_('calc'); });
+  })();
+
   // ================= PAYROLL SUB-TABS =================
   // A second, smaller nav inside the Payroll tab, parallel to the main
   // nav.tabs/showTab system above but scoped to #view-payroll's own
@@ -3151,6 +3284,7 @@
     { key: 'adjustments', label: 'Pay Adjustments' },
     { key: 'reports', label: 'Reports' },
     { key: 'casuals', label: 'Casuals' },
+    { key: 'bonus', label: 'Bonus', ownerOnly: true },   // §199
     { key: 'attendance', label: 'Attendance' }
   ];
   // HR accounts never get a Dashboard (Total Monthly Cost + per-department
@@ -3161,8 +3295,9 @@
   // see, and the backend refuses those calls for HR anyway: see
   // apiGetPayrollRun_/apiGetIrp5_/apiGetEmployerRecon_/apiGetPayslip_).
   function visiblePayrollSubtabs_() {
-    if (state.role !== 'hr') return PAYROLL_SUBTABS;
-    return PAYROLL_SUBTABS.filter(function (t) { return t.key !== 'dashboard'; });
+    var list = PAYROLL_SUBTABS.filter(function (t) { return !t.ownerOnly || state.role === 'owner'; });
+    if (state.role !== 'hr') return list;
+    return list.filter(function (t) { return t.key !== 'dashboard'; });
   }
   // Hides everything in Reports that isn't "send payslips on WhatsApp + status" for HR.
   function applyHrReportsLimits_() {
@@ -3234,7 +3369,7 @@
   }
   // Staff Management (.150): Dashboard | Payroll (Roster, Pay Adjustments, Reports, Casuals) | Attendance.
   // §160 (Shane, 25 Nov): Dashboard | Roster (employee details only) | Payroll (Pay status, Pay Adjustments, Reports, Casuals) | Attendance.
-  var PAYROLL_GROUP_KEYS_ = ['status', 'adjustments', 'reports', 'casuals'];
+  var PAYROLL_GROUP_KEYS_ = ['status', 'adjustments', 'reports', 'casuals', 'bonus'];
   function payrollGroupOf_(key) { return PAYROLL_GROUP_KEYS_.indexOf(key) !== -1 ? 'payroll' : key; }
   function renderPayrollSubNav() {
     applyHrReportsLimits_();
@@ -3286,7 +3421,8 @@
     if (view) view.classList.add('active');
     // Casuals are weekly, so the monthly picker doesn't apply there.
     var monthRow = document.getElementById('payroll-month-row');
-    if (monthRow) monthRow.style.display = (key === 'casuals' || key === 'attendance') ? 'none' : 'flex';
+    if (monthRow) monthRow.style.display = (key === 'casuals' || key === 'attendance' || key === 'bonus') ? 'none' : 'flex';
+    if (key === 'bonus' && typeof openBonus_ === 'function') openBonus_();   // §199
     if (key === 'casuals' && typeof loadCasuals === 'function') loadCasuals();
     if (key === 'status' && state.role === 'owner' && typeof loadPayChecks_ === 'function') loadPayChecks_();   // §193
     if (key === 'attendance' && typeof showAttendancePanel_ === 'function') showAttendancePanel_(state.attPanel || 'daily');
