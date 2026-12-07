@@ -692,6 +692,11 @@
   .csv-drop-zone.has-file { border-style: solid; border-color: var(--gridline); color: var(--text-primary); }
   .csv-drop-zone .csv-drop-zone-clear { display: inline-block; margin-left: 8px; text-decoration: underline; color: var(--brand); cursor: pointer; }
   .toolbar input[type=text] { flex: 1; min-width: 160px; }
+  /* §204a Bonus: inputs in the app's style */
+  #payroll-sub-bonus .bonus-lbl { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  #payroll-sub-bonus input[type=number], #payroll-sub-bonus input[type=text], #payroll-sub-bonus input[type=search], #payroll-sub-bonus select { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); font-size: 13px; font-family: inherit; }
+  #payroll-sub-bonus #bonus-table input { padding: 5px 8px; }
+  #payroll-sub-bonus input:focus, #payroll-sub-bonus select:focus { outline: none; border-color: var(--brand); }
 
   .modal-overlay {
     display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
@@ -1809,15 +1814,15 @@
           <h2>December bonus</h2>
           <p class="panel-sub">Owner only. Eligible after <strong>6 completed months</strong> by 31 December (Date employed, or the last rehire). The bonus is a percentage of a month's <strong>basic on the roster</strong>; under 12 months it is &times; months worked &divide; 12. Each unpaid <strong>absent day</strong> in payroll this year takes off a day's worth of the bonus. You can change any amount before adding it to December's pay. It is taxed with SARS's bonus method, not as a normal month.</p>
           <div class="toolbar" style="margin:0 0 10px; flex-wrap:wrap; gap:10px; align-items:flex-end;">
-            <label style="display:flex; flex-direction:column; gap:3px; font-size:12.5px;">Year<input type="number" id="bonus-year" min="2020" max="2100" style="width:90px;"></label>
-            <label style="display:flex; flex-direction:column; gap:3px; font-size:12.5px;">Bonus (% of a month's basic)<input type="number" id="bonus-pct" min="0" max="300" step="1" value="100" style="width:120px;"></label>
-            <label style="display:flex; flex-direction:column; gap:3px; font-size:12.5px;">Days of bonus off per absent day<input type="number" id="bonus-absent" min="0" max="10" step="0.5" value="1" style="width:120px;"></label>
+            <label class="bonus-lbl">Year<input type="number" id="bonus-year" min="2020" max="2100" style="width:90px;"></label>
+            <label class="bonus-lbl">Bonus (% of a month's basic)<input type="number" id="bonus-pct" min="0" max="300" step="1" value="100" style="width:120px;"></label>
+            <label class="bonus-lbl">Days of bonus off per absent day<input type="number" id="bonus-absent" min="0" max="10" step="0.5" value="1" style="width:120px;"></label>
             <button type="button" class="btn" id="bonus-calc-btn">Work it out</button>
           </div>
           <div id="bonus-msg" class="save-status" style="margin:0 0 8px;"></div>
-          <div id="bonus-filters" style="display:none; gap:10px; flex-wrap:wrap; align-items:center; margin:0 0 8px;">
-            <select id="bonus-dept" style="max-width:240px;"><option value="">All departments</option></select>
-            <input type="search" id="bonus-q" placeholder="Search employee" style="max-width:220px;">
+          <div id="bonus-filters" class="toolbar" style="display:none; margin:0 0 8px;">
+            <select id="bonus-dept" style="min-width:200px; max-width:260px;"><option value="">All departments</option></select>
+            <input type="search" id="bonus-q" placeholder="Search employee" style="width:220px;">
           </div>
           <div id="bonus-out"><p class="panel-note">Loading…</p></div>
         </div>
@@ -2211,7 +2216,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-07.298-bonus-filters';
+  var FRONTEND_BUILD = '2026-12-07.299-bonus-input-style';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
