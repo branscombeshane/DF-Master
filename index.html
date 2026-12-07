@@ -1815,6 +1815,10 @@
             <button type="button" class="btn" id="bonus-calc-btn">Work it out</button>
           </div>
           <div id="bonus-msg" class="save-status" style="margin:0 0 8px;"></div>
+          <div id="bonus-filters" style="display:none; gap:10px; flex-wrap:wrap; align-items:center; margin:0 0 8px;">
+            <select id="bonus-dept" style="max-width:240px;"><option value="">All departments</option></select>
+            <input type="search" id="bonus-q" placeholder="Search employee" style="max-width:220px;">
+          </div>
           <div id="bonus-out"><p class="panel-note">Loading…</p></div>
         </div>
       </div>
@@ -2207,7 +2211,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-07.297-bonus-draft';
+  var FRONTEND_BUILD = '2026-12-07.298-bonus-filters';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -3165,7 +3169,8 @@
     var y = document.getElementById('bonus-year');
     if (y && !y.value) y.value = String(new Date().getFullYear());
     if (bonusState.group !== state.companyGroup || !bonusState.res) {
-      bonusState = { res: null, tile: 'eligible', typed: {}, notes: {}, group: state.companyGroup, recalc: false };
+      bonusState = { res: null, tile: 'eligible', typed: {}, notes: {}, group: state.companyGroup, recalc: false, dept: '', q: '' };
+      var bq0 = document.getElementById('bonus-q'); if (bq0) bq0.value = '';   // §204 filters start empty per company
       loadBonus_('open');   // the saved draft if there is one (§203), else what is already in December pay at the % typed
     }
   }
@@ -3214,7 +3219,22 @@
   function renderBonus_() {
     var res = bonusState.res, out = document.getElementById('bonus-out');
     if (!res) return;
-    var T = res.totals, rows = res.rows, tile = bonusState.tile;
+    // §204 department / employee filters (view only: Save progress and Add to December pay still cover everyone)
+    var allRows = res.rows, fDept = bonusState.dept || '', fQ = (bonusState.q || '').trim().toLowerCase();
+    var depts = []; allRows.forEach(function (r) { if (r.department && depts.indexOf(r.department) === -1) depts.push(r.department); }); depts.sort();
+    var ds = document.getElementById('bonus-dept'), fw = document.getElementById('bonus-filters');
+    if (fw) fw.style.display = 'flex';
+    if (ds && ds.getAttribute('data-for') !== depts.join('|')) {
+      ds.innerHTML = '<option value="">All departments</option>' + depts.map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('');
+      ds.setAttribute('data-for', depts.join('|'));
+    }
+    if (ds) { if (depts.indexOf(fDept) === -1) { fDept = ''; bonusState.dept = ''; } ds.value = fDept; }
+    var filtered = !!(fDept || fQ);
+    var rows = allRows.filter(function (r) { return (!fDept || r.department === fDept) && (!fQ || String(r.name).toLowerCase().indexOf(fQ) !== -1); });
+    var sumOf = function (k) { return Math.round(rows.reduce(function (t, r) { return t + (Number(r[k]) || 0); }, 0) * 100) / 100; };
+    var T = filtered ? { people: rows.length, eligible: rows.filter(function (r) { return r.eligible; }).length, pay: sumOf('pay'), paye: sumOf('paye'), afterTax: sumOf('afterTax'),
+      applied: Math.round(rows.reduce(function (t, r) { return t + (r.applied || 0); }, 0) * 100) / 100, appliedPeople: rows.filter(function (r) { return r.applied !== null; }).length } : res.totals;
+    var tile = bonusState.tile;
     var notElig = rows.filter(function (r) { return !r.eligible; });
     var differs = rows.filter(function (r) { return r.applied !== null ? Math.abs(r.applied - r.pay) > 0.004 : r.pay > 0; });
     var absentRows = rows.filter(function (r) { return r.absentLess > 0; });
@@ -3235,7 +3255,7 @@
     var h = '<div class="kpi-grid casual-tiles" style="margin:6px 0 10px;">' + defs.map(function (t) {
       return '<button type="button" class="kpi-card" data-bonus-tile="' + t[0] + '" style="--dot:' + t[4] + ';' + (tile === t[0] ? 'outline:2px solid var(--brand);' : '') + '"><div class="label">' + t[1] + '</div><div class="big">' + t[2] + '</div><div class="cap">' + t[3] + '</div></button>';
     }).join('') + '</div>';
-    h += '<p class="panel-note" style="margin:0 0 8px;">' + esc(res.pct) + '% of a month’s basic' + (Number(res.absentFactor) ? ', ' + esc(res.absentFactor) + ' day' + (Number(res.absentFactor) === 1 ? '' : 's') + ' of bonus off per absent day' : ', absent days not taken off') + '. Showing ' + shown.length + ' of ' + rows.length + ' · <a href="#" data-bonus-tile-link="all">show everyone</a></p>';
+    h += '<p class="panel-note" style="margin:0 0 8px;">' + esc(res.pct) + '% of a month’s basic' + (Number(res.absentFactor) ? ', ' + esc(res.absentFactor) + ' day' + (Number(res.absentFactor) === 1 ? '' : 's') + ' of bonus off per absent day' : ', absent days not taken off') + '. Showing ' + shown.length + ' of ' + rows.length + (filtered ? ' (filtered: tiles count only ' + esc(fDept || 'the search') + (fDept && fQ ? ' + search' : '') + '; Save progress and Add to December pay still cover everyone)' : '') + ' · <a href="#" data-bonus-tile-link="all">show everyone</a></p>';
     if (res.draft) {   // §203
       var dm = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(res.draft.savedAt || ''), when = dm ? Number(dm[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(dm[2]) - 1] + ' ' + dm[4] : esc(res.draft.savedAt || '');
       h += '<p id="bonus-draft-line" style="margin:0 0 8px; font-size:12.5px; padding:6px 10px; border-radius:8px; background:color-mix(in srgb, var(--warning) 16%, transparent);">Progress saved ' + when + ' by ' + esc(res.draft.savedBy) +
@@ -3267,7 +3287,7 @@
     Array.prototype.forEach.call(out.querySelectorAll('[data-bonus-tile-link]'), function (a) { a.addEventListener('click', function (ev) { ev.preventDefault(); bonusState.tile = 'all'; renderBonus_(); }); });
     Array.prototype.forEach.call(out.querySelectorAll('[data-bonus-amt]'), function (inp) {
       inp.addEventListener('change', function () {
-        var id = inp.getAttribute('data-bonus-amt'), v = Number(inp.value), r = rows.filter(function (x) { return x.employeeId === id; })[0];
+        var id = inp.getAttribute('data-bonus-amt'), v = Number(inp.value), r = allRows.filter(function (x) { return x.employeeId === id; })[0];
         if (!(v >= 0) || inp.value === '') { inp.value = r.pay.toFixed(2); return; }
         bonusState.typed[id] = Math.round(v * 100) / 100; r.pay = bonusState.typed[id]; inp.style.outline = '2px solid var(--warning)';
       });
@@ -3281,10 +3301,11 @@
     var ap = document.getElementById('bonus-apply-btn');
     if (ap) ap.addEventListener('click', function () {
       // Everyone with an amount, plus anyone already in December pay (so R0 removes them)
-      var list = rows.filter(function (r) { return r.pay > 0 || r.applied !== null; }).map(function (r) { return { employeeId: r.employeeId, amount: r.pay, note: bonusState.notes[r.employeeId] || '' }; });
+      // §204: always everyone, whatever department / name filter is on
+      var list = allRows.filter(function (r) { return r.pay > 0 || r.applied !== null; }).map(function (r) { return { employeeId: r.employeeId, amount: r.pay, note: bonusState.notes[r.employeeId] || '' }; });
       if (!list.length) { bonusMsg_('Nobody has a bonus to add.', false); return; }
       var total = list.reduce(function (t, x) { return t + x.amount; }, 0);
-      if (!confirm('Add the bonus for ' + list.filter(function (x) { return x.amount > 0; }).length + ' people (' + money(total) + ') to ' + monthLabel(res.month) + ' pay?\n\nEarlier bonus lines from this calculator for ' + res.year + ' are replaced.')) return;
+      if (!confirm('Add the bonus for ' + list.filter(function (x) { return x.amount > 0; }).length + ' people (' + money(total) + ') to ' + monthLabel(res.month) + ' pay?' + (filtered ? '\n\nThis is everyone in the company, not only the department / name you filtered on.' : '') + '\n\nEarlier bonus lines from this calculator for ' + res.year + ' are replaced.')) return;
       var p = bonusParams_(); p.rows = JSON.stringify(list);
       ap.disabled = true; ap.textContent = 'Adding…';
       callApiWithOwnerUnlock('applyBonus', p).then(function (r2) {
@@ -3298,6 +3319,9 @@
   (function () {
     var b = document.getElementById('bonus-calc-btn');
     if (b) b.addEventListener('click', function () { loadBonus_('calc'); });
+    var bd = document.getElementById('bonus-dept'), bq = document.getElementById('bonus-q');   // §204
+    if (bd) bd.addEventListener('change', function () { bonusState.dept = bd.value; renderBonus_(); });
+    if (bq) bq.addEventListener('input', function () { bonusState.q = bq.value; renderBonus_(); });
   })();
 
   // ================= PAYROLL SUB-TABS =================
