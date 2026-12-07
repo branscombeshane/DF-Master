@@ -1374,17 +1374,7 @@
           <div id="advance-balances-wrap"></div>
           <div id="deduction-accounts-wrap"></div>
 
-          <div id="attpay-wrap" style="margin-top:16px;">
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 4px;">
-              <h3 id="attpay-title" style="margin:0; font-size:14px; color:var(--text-muted);">From clock-ins</h3>
-              <button class="btn small" id="attpay-all" type="button" style="display:none;">Accept all</button>
-              <span class="save-status" id="attpay-status"></span>
-            </div>
-            <div id="attpay-note" style="margin:0 0 8px; font-size:12px; color:var(--text-muted); line-height:1.45;"></div>
-            <div id="attpay-tiles"></div>
-            <div class="toolbar" style="margin:0 0 8px;"><select id="attpay-dept" aria-label="Department" style="max-width:220px;"><option value="">All departments</option></select><input type="search" id="attpay-q" placeholder="Search name" aria-label="Search name" style="max-width:220px;"></div>
-            <div style="overflow-x:auto;"><table class="data-table" id="attpay-table"></table></div>
-          </div>
+          <div id="attpay-summary" style="margin-top:16px;"></div>   <!-- §207 From clock-ins has its own tab; this is the one-line summary -->
 
           <h3 style="margin:18px 0 4px; font-size:14px; color:var(--text-muted);">Add for this month</h3>
           <div class="form-grid">
@@ -1695,7 +1685,7 @@
         </div>
         <div class="panel" data-attpanel="absent">
           <h2>Absent management</h2>
-          <p class="panel-sub">Every day someone had a shift but did not clock in (not on leave, not a public holiday), for one clock-ins pay period (20th to 19th, the same period as Pay Adjustments → From clock-ins). Check each one: <strong>Confirm absent</strong> if they really were absent, or <strong>Add leave</strong> if they bring a sick note (or other leave) later; the day then becomes leave and is not deducted. <strong>The Absent pay deduction for a person can only be accepted once all their absent days in the period are checked.</strong> Missed a clock-in but was at work? Click the name and add the missed clock-in instead.</p>
+          <p class="panel-sub">Every day someone had a shift but did not clock in (not on leave, not a public holiday), for one clock-ins pay period (20th to 19th, the same period as Payroll → From clock-ins). Check each one: <strong>Confirm absent</strong> if they really were absent, or <strong>Add leave</strong> if they bring a sick note (or other leave) later; the day then becomes leave and is not deducted. <strong>The Absent pay deduction for a person can only be accepted once all their absent days in the period are checked.</strong> Missed a clock-in but was at work? Click the name and add the missed clock-in instead.</p>
           <div class="toolbar">
             <label for="abs-month" style="font-size:13px; font-weight:600; color:var(--text-secondary);">Pay month</label>
             <select id="abs-month"></select>
@@ -1806,6 +1796,23 @@
           <div style="overflow-x:auto;"><table class="data-table" id="btp-map"></table></div>
           <h3 style="font-size:14px; margin:18px 0 6px;">Recent results from the office PC</h3>
           <div style="overflow-x:auto;"><table class="data-table" id="btp-log"></table></div>
+        </div>
+      </div>
+
+      <div class="payroll-subview" id="payroll-sub-clockins">   <!-- §207 (Shane, 7 Dec 2026): was the long bottom half of Pay Adjustments -->
+        <div class="panel">
+          <div id="attpay-wrap">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 4px;">
+                <h2 id="attpay-title" style="margin:0;">From clock-ins</h2>
+                <button class="btn small" id="attpay-all" type="button" style="display:none;">Accept all</button>
+                <span class="save-status" id="attpay-status"></span>
+              </div>
+              <div id="attpay-note" style="margin:0 0 8px; font-size:12px; color:var(--text-muted); line-height:1.45;"></div>
+              <details id="attpay-how" style="margin:0 0 8px; font-size:12px; color:var(--text-muted); line-height:1.45;"><summary style="cursor:pointer;">How this works</summary><div id="attpay-how-text" style="margin-top:4px;"></div></details>
+              <div id="attpay-tiles"></div>
+              <div class="toolbar" style="margin:0 0 8px;"><select id="attpay-dept" aria-label="Department" style="max-width:220px;"><option value="">All departments</option></select><input type="search" id="attpay-q" placeholder="Search name" aria-label="Search name" style="max-width:220px;"></div>
+              <div style="overflow-x:auto;"><table class="data-table" id="attpay-table"></table></div>
+            </div>
         </div>
       </div>
 
@@ -2220,7 +2227,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-07.300-bonus-dept-pct';
+  var FRONTEND_BUILD = '2026-12-07.301-clockins-tab';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -3382,6 +3389,7 @@
     { key: 'roster', label: 'Roster' },
     { key: 'status', label: 'Pay status' },
     { key: 'adjustments', label: 'Pay Adjustments' },
+    { key: 'clockins', label: 'From clock-ins' },   // §207
     { key: 'reports', label: 'Reports' },
     { key: 'casuals', label: 'Casuals' },
     { key: 'bonus', label: 'Bonus', ownerOnly: true },   // §199
@@ -3469,7 +3477,7 @@
   }
   // Staff Management (.150): Dashboard | Payroll (Roster, Pay Adjustments, Reports, Casuals) | Attendance.
   // §160 (Shane, 25 Nov): Dashboard | Roster (employee details only) | Payroll (Pay status, Pay Adjustments, Reports, Casuals) | Attendance.
-  var PAYROLL_GROUP_KEYS_ = ['status', 'adjustments', 'reports', 'casuals', 'bonus'];
+  var PAYROLL_GROUP_KEYS_ = ['status', 'adjustments', 'clockins', 'reports', 'casuals', 'bonus'];
   function payrollGroupOf_(key) { return PAYROLL_GROUP_KEYS_.indexOf(key) !== -1 ? 'payroll' : key; }
   function renderPayrollSubNav() {
     applyHrReportsLimits_();
@@ -3523,6 +3531,7 @@
     var monthRow = document.getElementById('payroll-month-row');
     if (monthRow) monthRow.style.display = (key === 'casuals' || key === 'attendance' || key === 'bonus') ? 'none' : 'flex';
     if (key === 'bonus' && typeof openBonus_ === 'function') openBonus_();   // §199
+    if (key === 'clockins' && typeof loadAttendancePay_ === 'function' && !(attPayState.data && attPayState.data.month === state.selectedMonth)) loadAttendancePay_();   // §207
     if (key === 'casuals' && typeof loadCasuals === 'function') loadCasuals();
     if (key === 'status' && state.role === 'owner' && typeof loadPayChecks_ === 'function') loadPayChecks_();   // §193
     if (key === 'attendance' && typeof showAttendancePanel_ === 'function') showAttendancePanel_(state.attPanel || 'daily');
@@ -5179,12 +5188,31 @@
     var status = document.getElementById('attpay-status'); if (!status) return Promise.resolve();
     var month = state.selectedMonth;
     flashStatus(status, 'Loading clock-ins…', 'save-status', 0);
+    var sumBox = document.getElementById('attpay-summary');   // §207
+    if (sumBox && !(attPayState.data && attPayState.data.month === month)) sumBox.innerHTML = '<div class="hint" style="margin:0;">From clock-ins: loading…</div>';
     return callApi('getAttendancePay', { month: month }).then(function (res) {
       if (month !== state.selectedMonth) return;
       if (!res || !res.ok) { flashStatus(status, (res && res.error) || 'Could not load clock-ins', 'save-status err', 8000); return; }
       flashStatus(status, '', 'save-status', 0);
       attPayState.data = res; renderAttendancePay_();
     }).catch(function () { flashStatus(status, 'Network error', 'save-status err', 6000); });
+  }
+  // §207 one line on Pay Adjustments instead of the whole From clock-ins list
+  function renderAttPaySummary_(d, counts) {
+    var box = document.getElementById('attpay-summary'); if (!box) return;
+    if (!d || !d.rows) { box.innerHTML = ''; return; }
+    var left = counts.todo, bits = [];
+    if (counts.accept) bits.push(counts.accept + ' to accept');
+    if (counts.fix) bits.push(counts.fix + ' missing clock-ins / outs');
+    if (counts.absent) bits.push(counts.absent + ' with absent days to check');
+    if (counts.decide) bits.push(counts.decide + ' days off / holidays');
+    if (counts.stale) bits.push(counts.stale + ' out of date');
+    var col = counts.stale ? 'var(--critical)' : left ? 'var(--warning)' : 'var(--good)';
+    box.innerHTML = '<div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 12px; border-radius:10px; border:1px solid var(--border); border-left:4px solid ' + col + '; background:var(--surface-1);">' +
+      '<div style="flex:1 1 300px; min-width:0;"><strong>From clock-ins</strong> <span class="hint" style="margin:0;">' + esc(attPayDate_(d.from)) + ' – ' + esc(attPayDate_(d.to)) + (d.complete ? '' : ', so far') + '</span><div style="font-size:13px; margin-top:2px;">' +
+      (!d.rows.length ? (d.people ? 'No absences, late arrivals or overtime in this period.' : 'Nobody is linked to BioTime yet.') : left ? '<span style="color:' + col + '; font-weight:700;">' + left + ' of ' + d.rows.length + ' people still to do</span>' + (bits.length ? ': ' + esc(bits.join(', ')) : '') : '<span style="color:var(--good); font-weight:700;">✓ All ' + d.rows.length + ' people done</span>') + '</div></div>' +
+      '<button type="button" class="btn secondary" id="attpay-open">Open From clock-ins</button></div>';
+    document.getElementById('attpay-open').addEventListener('click', function () { showPayrollSubTab('clockins'); window.scrollTo(0, 0); });
   }
   function acceptAttendancePay_(ids, btn, extra) {   // extra: 'dayoff' (§79) or 'holiday' (§87), paid on their own
     var status = document.getElementById('attpay-status');
@@ -5305,10 +5333,12 @@
     (d.rows || []).forEach(attPayByHand_);
     document.getElementById('attpay-title').textContent = 'From clock-ins (' + attPayDate_(d.from) + ' – ' + attPayDate_(d.to) + ')';
     document.getElementById('attpay-note').innerHTML = (d.complete ? '' : '<strong style="color:var(--warning);">This period runs to ' + esc(attPayDate_(d.to)) + ', so these are the figures so far.</strong> ') +
-      'Absent: a shift day with no clock-in (not on leave or a public holiday), or unpaid leave. Late in: minutes after the shift start, only taken off when the period total is more than ' + d.rules.lateMinOver + ' minutes. ' +
-      'Overtime (paid at ' + d.rules.otFactor + 'x): clocking out more than ' + d.rules.otMinOver + ' minutes after the shift ends, in half hours. Hours worked on a day off, or on a public holiday without being planned, are listed under <em>Next step</em> to pay or not (not part of Accept all). Nothing goes into pay until you click <em>Accept</em> or <em>Pay as overtime</em>; click a number to see the days. Work through each person\'s <em>Next step</em>: when nothing is left they show <strong>✓ Done</strong>.' +
+      'Pay month ' + esc(monthLabel(d.month)) + '. Work through each person\'s <em>Next step</em>; when nothing is left they show <strong>✓ Done</strong>.' +
       (d.noShift ? ' ' + d.noShift + ' linked ' + (d.noShift === 1 ? 'person has' : 'people have') + ' no shift in this period, so nothing is worked out for them.' : '') +
       (function () { var st = d.rows.filter(function (r) { return attPayStaleCount_(r); }); return st.length ? '<div style="margin-top:6px; color:var(--critical); font-weight:600;">⚠ ' + st.length + (st.length === 1 ? ' person has' : ' people have') + ' an accepted line that no longer matches the clock-ins or the current rate (' + st.slice(0, 6).map(function (r) { return esc(r.name); }).join(', ') + (st.length > 6 ? '…' : '') + '). Delete that line in this month\'s adjustments and accept it again.</div>' : ''; })();
+    document.getElementById('attpay-how-text').innerHTML =   // §207 the long explanation folds away
+      'Absent: a shift day with no clock-in (not on leave or a public holiday), or unpaid leave. Late in: minutes after the shift start, only taken off when the period total is more than ' + d.rules.lateMinOver + ' minutes. ' +
+      'Overtime (paid at ' + d.rules.otFactor + 'x): clocking out more than ' + d.rules.otMinOver + ' minutes after the shift ends, in half hours. Hours worked on a day off, or on a public holiday without being planned, are listed under <em>Next step</em> to pay or not (not part of Accept all). Nothing goes into pay until you click <em>Accept</em> or <em>Pay as overtime</em>; click a number to see the days. Accept all takes only the people showing in the department / name search.';
     // §139: department drop-down + name search (Accept all takes only the people showing)
     var deptSel = document.getElementById('attpay-dept'), qIn = document.getElementById('attpay-q');
     var depts = d.rows.map(function (r) { return r.department || ''; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort();
@@ -5353,6 +5383,7 @@
       return '<button type="button" class="kpi-card" data-attpay-tile="' + t[0] + '" style="--dot:' + t[3] + ';' + (tile === t[0] ? 'outline:2px solid var(--brand);' : '') + '"><div class="label">' + t[1] + '</div><div class="big">' + counts[t[0]] + '</div><div class="cap">' + t[2] + '</div></button>';
     }).join('') + '</div>' + (d.rows.length && !counts.todo ? '<div style="margin:0 0 10px; padding:10px 12px; border-radius:10px; background:color-mix(in srgb, var(--good) 12%, transparent); color:var(--good); font-weight:700;">✓ All ' + d.rows.length + ' people are done for ' + esc(monthLabel(d.month)) + ' pay.</div>' : '');
     Array.prototype.forEach.call(document.querySelectorAll('[data-attpay-tile]'), function (b) { b.addEventListener('click', function () { attPayState.tile = b.getAttribute('data-attpay-tile'); renderAttendancePay_(); }); });
+    renderAttPaySummary_(d, counts);   // §207
     var inTile = function (x) { return tile === 'all' ? true : tile === 'todo' ? x.steps.length > 0 : tile === 'done' ? !x.steps.length : has(x, tile); };
     var shownInfo = info.filter(function (x) { return shown.indexOf(x.r) !== -1 && inTile(x); });
     // §157 text on the left, buttons lined up on the right
@@ -8677,7 +8708,7 @@
   function attpOtCell_(x, otH) {
     if (x.paidOt) return '<td style="font-weight:700; color:var(--good);" title="Paid as overtime' + (x.paidOt.by ? ' by ' + esc(x.paidOt.by) : '') + '">' + esc(String(x.paidOt.hours)) + '</td>';
     var off = attpOffMin_(x);
-    if (off) return '<td style="color:var(--text-muted);" title="Not paid yet: Pay Adjustments > From clock-ins > Pay as overtime">' + otH(off) + '</td>';
+    if (off) return '<td style="color:var(--text-muted);" title="Not paid yet: Payroll > From clock-ins > Pay as overtime">' + otH(off) + '</td>';
     return '<td' + (x.otMin ? ' style="font-weight:700; color:var(--good);" title="Left ' + esc(x.left) + ', ' + (x.afterMin || 0) + ' min after the shift end"' : '') + '>' + otH(x.otMin) + '</td>';
   }
   function attpStatus_(x) {
@@ -9024,7 +9055,7 @@
       btn.disabled = false; btn.textContent = 'Save leave';
       // §110: more than the balance: offer the rest as Unpaid Leave (deducted through Pay Adjustments → From clock-ins)
       if (res && res.overBalance) {
-        if (confirm(res.error + '\n\nSave ' + (res.annualDays ? res.annualDays + ' day(s) as ' + (res.paidType || 'Annual Leave') + ' and ' : '') + res.unpaidDays + ' day(s) as Unpaid Leave instead?\nUnpaid days are deducted from pay (Pay Adjustments → From clock-ins, as absent days).')) saveLeaveCapture_(true);
+        if (confirm(res.error + '\n\nSave ' + (res.annualDays ? res.annualDays + ' day(s) as ' + (res.paidType || 'Annual Leave') + ' and ' : '') + res.unpaidDays + ' day(s) as Unpaid Leave instead?\nUnpaid days are deducted from pay (Payroll → From clock-ins, as absent days).')) saveLeaveCapture_(true);
         else err.textContent = res.error + ' Not saved.';
         return;
       }
