@@ -976,6 +976,13 @@
       <label for="lc-note">Note (optional)</label>
       <input id="lc-note" maxlength="300" placeholder="e.g. leave form number, reason">
     </div>
+    <div id="lc-over" style="display:none; margin:6px 0 10px; padding:10px 12px; border-left:4px solid var(--warning); background:color-mix(in srgb, var(--warning) 12%, transparent); border-radius:8px; font-size:13px;">
+      <div id="lc-over-text" style="margin-bottom:8px;"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn small" id="lc-over-unpaid" type="button"></button>
+        <button class="btn secondary small" id="lc-over-neg" type="button"></button>
+      </div>
+    </div>
     <div class="error-text" id="lc-error"></div>
     <div class="modal-actions">
       <button class="btn secondary" id="lc-cancel" type="button">Cancel</button>
@@ -2230,7 +2237,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-08.306-discharge-no-pw';
+  var FRONTEND_BUILD = '2026-12-08.307-leave-negative';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -9039,10 +9046,12 @@
     from.value = ''; to.value = ''; half.checked = false; document.getElementById('lc-cert').checked = false; document.getElementById('lc-limit').textContent = '';
     document.getElementById('lc-mgr').value = ''; document.getElementById('lc-note').value = '';
     document.getElementById('lc-error').textContent = ''; document.getElementById('lc-days').textContent = '';
+    document.getElementById('lc-over').style.display = 'none';   // §214
     document.getElementById('leave-cap-modal').classList.add('active');
     (emp.value ? document.getElementById('lc-type') : emp).focus();
   }
   function leaveCaptureDays_() {
+    var ovBox = document.getElementById('lc-over'); if (ovBox) ovBox.style.display = 'none';   // §214 a changed form needs a fresh check
     var from = document.getElementById('lc-from').value, to = document.getElementById('lc-to').value || from, half = document.getElementById('lc-half').checked;
     var n = leaveWorkdays_(from, to);
     // §110 show the annual leave left for the chosen employee
@@ -9052,7 +9061,7 @@
     var annual = /annual/i.test(document.getElementById('lc-type').value || '');
     document.getElementById('lc-days').textContent = (!from ? '' : (half ? 'Half a day.' : n + ' weekday' + (n === 1 ? '' : 's') + ' (public holidays are left out when counted).')) +
       (annual && P ? (P.lastHalfDay && P.annualLeft === 0 ? ' Annual leave left: half a day, which can only be taken as a half day' + (from && !half ? ': tick Half day, or the day is saved as Unpaid Leave.' : '.')   // §202
-        : ' Annual leave left: ' + P.annualLeft + ' day' + (P.annualLeft === 1 ? '' : 's') + (from && !half && n > P.annualLeft ? ': the days over it can only be saved as Unpaid Leave.' : '.')) : '');
+        : ' Annual leave left: ' + P.annualLeft + ' day' + (P.annualLeft === 1 ? '' : 's') + (from && !half && n > P.annualLeft ? ': the days over it are saved as Unpaid Leave, or as a negative balance with the Owner password.' : '.')) : '');
     // §163 sick / family responsibility limits (BCEA), asked from the server
     var typeV = document.getElementById('lc-type').value || '', sick = /sick/i.test(typeV), fam = /family/i.test(typeV), lim = document.getElementById('lc-limit');
     document.getElementById('lc-cert-wrap').style.display = sick ? 'flex' : 'none';
@@ -9068,11 +9077,12 @@
       var over = b.requested > b.left;
       lim.innerHTML = (b.kind === 'sick' ? (b.firstSixMonths ? 'Sick leave, first 6 months: 1 day per 26 days worked (' + b.worked + ' worked) = ' + b.entitlement + '. ' : 'Sick leave cycle ' + esc(b.cycleFrom) + ' to ' + esc(b.cycleTo) + ': ' + b.entitlement + ' days. ')
           : 'Family responsibility leave, year from ' + esc(b.cycleFrom) + ': 3 days. ') +
-        'Used ' + b.used + ', <strong' + (over ? ' style="color:var(--critical);"' : '') + '>' + b.left + ' left</strong>' + (over ? ': the days over it can only be saved as Unpaid Leave.' : '.') +
+        'Used ' + b.used + ', <strong' + (over ? ' style="color:var(--critical);"' : '') + '>' + b.left + ' left</strong>' + (over ? ': the days over it are saved as Unpaid Leave, or as a negative balance with the Owner password.' : '.') +
         (b.certNeeded ? '<br><strong style="color:var(--warning);">Medical certificate needed</strong> (' + esc(b.certWhy) + '): tick it once it is in hand, otherwise it can only be Unpaid Leave.' : '');
     }).catch(function () { if (seq === leaveCaptureDays_.seq) lim.textContent = ''; });
   }
-  function saveLeaveCapture_(splitUnpaid) {
+  function saveLeaveCapture_(mode) {   // mode: '' | 'unpaid' (§110 rest as Unpaid Leave) | 'negative' (§214 Owner password)
+    if (mode === true) mode = 'unpaid';
     var d = leaveState.data, err = document.getElementById('lc-error'), btn = document.getElementById('lc-save');
     var typed = document.getElementById('lc-emp').value.trim();
     var e = (d.employees || []).filter(function (x) { return typed === x.name + ' — ' + (x.department || 'no department') || typed.toLowerCase() === x.name.toLowerCase(); })[0];
@@ -9081,22 +9091,33 @@
     if (!from) { err.textContent = 'Pick the first day of the leave.'; return; }
     var mgr = document.getElementById('lc-mgr').value.trim();
     if (!mgr) { err.textContent = 'Choose the manager who signed the leave off.'; return; }
-    err.textContent = '';
+    err.textContent = ''; document.getElementById('lc-over').style.display = 'none';
     btn.disabled = true; btn.textContent = 'Saving…';
-    callApi('captureLeave', { employeeId: e.id, type: document.getElementById('lc-type').value, from: from, to: to, halfDay: document.getElementById('lc-half').checked ? '1' : '',
-      approvedBy: mgr, note: document.getElementById('lc-note').value.trim(), year: from.slice(0, 4), splitUnpaid: splitUnpaid ? '1' : '', medCert: document.getElementById('lc-cert').checked ? '1' : '' }).then(function (res) {
+    (mode === 'negative' ? callApiWithOwnerUnlock : callApi)('captureLeave', { employeeId: e.id, type: document.getElementById('lc-type').value, from: from, to: to, halfDay: document.getElementById('lc-half').checked ? '1' : '',
+      approvedBy: mgr, note: document.getElementById('lc-note').value.trim(), year: from.slice(0, 4), splitUnpaid: mode === 'unpaid' ? '1' : '', allowNegative: mode === 'negative' ? '1' : '', medCert: document.getElementById('lc-cert').checked ? '1' : '' }).then(function (res) {
       btn.disabled = false; btn.textContent = 'Save leave';
       // §110: more than the balance: offer the rest as Unpaid Leave (deducted through Pay Adjustments → From clock-ins)
+      // §214: or go into a negative balance with the Owner password (all days stay the chosen type)
       if (res && res.overBalance) {
-        if (confirm(res.error + '\n\nSave ' + (res.annualDays ? res.annualDays + ' day(s) as ' + (res.paidType || 'Annual Leave') + ' and ' : '') + res.unpaidDays + ' day(s) as Unpaid Leave instead?\nUnpaid days are deducted from pay (Payroll → From clock-ins, as absent days).')) saveLeaveCapture_(true);
-        else err.textContent = res.error + ' Not saved.';
+        var paidT = res.paidType || 'Annual Leave', ov = document.getElementById('lc-over');
+        document.getElementById('lc-over-text').innerHTML = esc(res.error) + '<br>Choose how to save it:';
+        var bu = document.getElementById('lc-over-unpaid'), bn = document.getElementById('lc-over-neg');
+        bu.textContent = 'Save ' + (res.annualDays ? res.annualDays + ' day(s) as ' + paidT + ' + ' : '') + res.unpaidDays + ' day(s) as Unpaid Leave';
+        bu.title = 'Unpaid days are deducted from pay (Payroll → From clock-ins, as absent days).';
+        bn.textContent = 'Allow a negative balance: all ' + res.days + ' day(s) as ' + paidT + ' (Owner password)';
+        bn.title = 'The ' + paidT + ' balance goes below zero. Needs the Owner password.';
+        bu.onclick = function () { saveLeaveCapture_('unpaid'); };
+        bn.onclick = function () { saveLeaveCapture_('negative'); };
+        ov.style.display = '';
+        err.textContent = 'Not saved yet.';
         return;
       }
+      if (res && res.locked) { err.textContent = 'Not saved: the Owner password is needed for a negative balance.'; return; }
       if (res && res.certNeeded) { err.textContent = res.error; document.getElementById('lc-cert-wrap').style.display = 'flex'; document.getElementById('lc-cert').focus(); return; }   // §163
       if (!res || !res.ok) { err.textContent = (res && res.error) || 'Could not save'; return; }
       document.getElementById('leave-cap-modal').classList.remove('active');
       leaveState.data = res; leaveState.year = res.year; renderLeaveTaken_();
-      flashStatus(document.getElementById('leave-status'), 'Saved: ' + res.saved.name + ', ' + (res.saved.split ? res.saved.split.annual + ' day(s) ' + (res.saved.split.paidType || 'Annual') + ' + ' + res.saved.split.unpaid + ' day(s) Unpaid Leave' : res.saved.type) + ' ' + res.saved.from + (res.saved.to !== res.saved.from ? ' to ' + res.saved.to : '') + ' (signed off by ' + res.saved.approvedBy + ')', 'save-status ok', 8000);
+      flashStatus(document.getElementById('leave-status'), 'Saved: ' + res.saved.name + ', ' + (res.saved.split ? res.saved.split.annual + ' day(s) ' + (res.saved.split.paidType || 'Annual') + ' + ' + res.saved.split.unpaid + ' day(s) Unpaid Leave' : res.saved.type + (res.saved.negative ? ' (negative balance, ' + res.saved.negative.over + ' day(s) over)' : '')) + ' ' + res.saved.from + (res.saved.to !== res.saved.from ? ' to ' + res.saved.to : '') + ' (signed off by ' + res.saved.approvedBy + ')', 'save-status ok', 8000);
     }).catch(function () { btn.disabled = false; btn.textContent = 'Save leave'; err.textContent = 'Network error'; });
   }
   (function () {
