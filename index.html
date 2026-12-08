@@ -1660,6 +1660,7 @@
             <button class="btn secondary small" id="attd-next" title="Next day">Next &rsaquo;</button>
             <button class="btn secondary small" id="attd-today">Today</button>
             <select id="attd-dept" aria-label="Department"><option value="">All departments</option></select>
+            <button class="btn secondary small" id="attd-dayplan" type="button" title="Plan people to work on their day off (e.g. a Sunday team): no-shows show as absent (warning, no deduction); their hours are overtime">Plan who works on a day off</button>
             <input type="search" id="attd-search" placeholder="Search name" style="max-width:200px;">
             <span class="save-status" id="attd-status"></span>
           </div>
@@ -2227,7 +2228,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-08.303-sage-movement';
+  var FRONTEND_BUILD = '2026-12-08.304-day-off-team';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -5262,7 +5263,8 @@
       buttons: btn('Pay as overtime', 'data-attpay-dayoff="' + id + '"') + btn('Don\'t pay', 'data-apcheck="set|dayoff|' + id + '|"', true) });
     if (r.holWorkHours > 0 && !r.accepted.HolWork && !c.holwork) out.push({ cat: 'decide', text: 'Clocked in on a public holiday, not planned: <strong>' + r.holWorkHours + ' h</strong> (' + r.holWorked.map(function (o) { return esc(attPayDate_(o.date)); }).join(', ') + ')',
       buttons: btn('Pay as overtime', 'data-attpay-holwork="' + id + '"') + btn('Don\'t pay', 'data-apcheck="set|holwork|' + id + '|"', true) });
-    if ((r.holAbsent || []).length && !c.holabsent) out.push({ cat: 'decide', text: 'Absent on the holiday team (' + r.holAbsent.map(function (o) { return esc(attPayDate_(o.date)); }).join(', ') + '): give a warning. No pay is taken off.',
+    var haX = (r.holAbsent || []).filter(function (o) { return o.extra; }).length, haWhat = !haX ? 'the holiday team' : haX === (r.holAbsent || []).length ? 'a planned day off' : 'a planned day';   // §210
+    if ((r.holAbsent || []).length && !c.holabsent) out.push({ cat: 'decide', text: 'Absent on ' + haWhat + ' (' + r.holAbsent.map(function (o) { return esc(attPayDate_(o.date)); }).join(', ') + '): give a warning (Attendance → Discipline). No pay is taken off.',
       buttons: btn('Warning given', 'data-apcheck="set|holabsent|' + id + '|"', true) });
     return out;
   }
@@ -5277,7 +5279,7 @@
     else if (c.dayoff && r.dayOffHours) out.push('✓ day-off hours not paid (' + esc(c.dayoff) + ')' + undo('dayoff'));
     if (r.accepted.HolWork) out.push(attPayStale_(r.accepted.HolWork, r.holWorkHours) ? attPayStaleHtml_(r.accepted.HolWork, r.holWorkHours, 'holiday hours') : (r.repriceNeeded || []).indexOf('HolWork') !== -1 ? attPayRateStaleHtml_('holiday ' + r.accepted.HolWork + ' h') : '✓ holiday ' + r.accepted.HolWork + ' h paid as overtime');
     else if (c.holwork && r.holWorkHours) out.push('✓ holiday hours not paid (' + esc(c.holwork) + ')' + undo('holwork'));
-    if (c.holabsent && (r.holAbsent || []).length) out.push('✓ holiday-team warning given (' + esc(c.holabsent) + ')' + undo('holabsent'));
+    if (c.holabsent && (r.holAbsent || []).length) out.push('✓ ' + ((r.holAbsent || []).some(function (o) { return o.extra; }) ? 'planned-day' : 'holiday-team') + ' warning given (' + esc(c.holabsent) + ')' + undo('holabsent'));
     return out.join(' · ');
   }
   function attPayStaleCount_(r) {
@@ -8538,8 +8540,8 @@
 
   // ---------------- Attendance: daily view + shifts (SETUP §60) ----------------
   var attdState = { data: null, date: null, filter: 'scheduled', search: '', dept: '' };
-  var ATTD_LABEL = { present: 'Present', 'in': 'In', 'not-in': 'Not in yet', 'not-started': 'Not started', absent: 'Absent', leave: 'On leave', holiday: 'Public holiday', 'no-clock-out': 'No clock-out', 'no-clock-in': 'No clock-in', 'holiday-worked': 'Clocked in (not planned)', 'holiday-absent': 'Absent: holiday team (warning)', off: 'Off', 'worked-off': 'Worked on day off', left: 'Left (discharged)' };
-  var ATTD_COLOR = { present: 'var(--good)', 'in': 'var(--good)', 'not-in': 'var(--warning)', 'not-started': 'var(--text-muted)', absent: 'var(--critical)', leave: 'var(--brand)', holiday: 'var(--brand)', 'no-clock-out': 'var(--warning)', 'no-clock-in': 'var(--warning)', 'holiday-worked': 'var(--warning)', 'holiday-absent': 'var(--critical)', off: 'var(--text-muted)', 'worked-off': 'var(--brand)', left: 'var(--text-muted)' };
+  var ATTD_LABEL = { present: 'Present', 'in': 'In', 'not-in': 'Not in yet', 'not-started': 'Not started', absent: 'Absent', leave: 'On leave', holiday: 'Public holiday', 'no-clock-out': 'No clock-out', 'no-clock-in': 'No clock-in', 'holiday-worked': 'Clocked in (not planned)', 'holiday-absent': 'Absent: holiday team (warning)', 'extra-absent': 'Absent: planned day off (warning)', off: 'Off', 'worked-off': 'Worked on day off', left: 'Left (discharged)' };
+  var ATTD_COLOR = { present: 'var(--good)', 'in': 'var(--good)', 'not-in': 'var(--warning)', 'not-started': 'var(--text-muted)', absent: 'var(--critical)', leave: 'var(--brand)', holiday: 'var(--brand)', 'no-clock-out': 'var(--warning)', 'no-clock-in': 'var(--warning)', 'holiday-worked': 'var(--warning)', 'holiday-absent': 'var(--critical)', 'extra-absent': 'var(--critical)', off: 'var(--text-muted)', 'worked-off': 'var(--brand)', left: 'var(--text-muted)' };
   function attdShiftDate_(iso, n) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function loadAttendanceDay_(date, quiet) {
     if (!hasSection('payroll')) return Promise.resolve();
@@ -8592,7 +8594,18 @@
         'People planned to work who do not clock in are absent; the hours they work are overtime. Everyone else is off. ' +
         '<button class="btn small" id="attd-holplan" type="button" style="margin-left:6px;">Plan who works</button>';
       document.getElementById('attd-holplan').addEventListener('click', openHolidayPlan_);
-    } else { hb.style.display = 'none'; hb.innerHTML = ''; }
+    } else {
+      // §210 people planned to work on their day off (Plan who works on a day off, or a December Planner extra day)
+      var xp = d.rows.filter(function (r) { return r.extraPlanned; }), xn = xp.filter(function (r) { return r.status === 'extra-absent'; }).length;
+      if (xp.length) {
+        hb.style.display = '';
+        hb.innerHTML = '<strong>' + xp.length + ' planned to work on their day off' + (xn ? ', ' + xn + ' did not come' : '') + '.</strong> Planned people who do not clock in show as absent (a warning, no pay is taken off); every hour they work is overtime. ' +
+          '<button class="btn small" id="attd-xplan" type="button" style="margin-left:6px;">Change who works</button>';
+        document.getElementById('attd-xplan').addEventListener('click', openHolidayPlan_);
+      } else { hb.style.display = 'none'; hb.innerHTML = ''; }
+    }
+    var dpb = document.getElementById('attd-dayplan');
+    if (dpb) { dpb.style.display = d.holiday ? 'none' : ''; dpb.onclick = openHolidayPlan_; }
     // department filter (.153): the tiles and the table both follow it
     var deptSel = document.getElementById('attd-dept');
     var depts = d.rows.map(function (r) { return r.department; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort();
@@ -8606,7 +8619,7 @@
       ['scheduled', d.holiday ? 'Working the holiday' : 'On shift / scheduled', sched.length, d.holiday ? 'Planned team, plus anyone who clocked in' : 'Everyone with a shift ' + (isToday ? 'today' : 'that day'), 'var(--brand)'],
       ['present', isToday ? 'In / came in' : 'Came in', cnt(function (r) { return r.status === 'present' || r.status === 'in' || r.status === 'holiday-worked'; }), d.holiday ? 'Clocked in (planned or not)' : 'Clocked in for their shift', 'var(--good)'],
       ['late', 'Late', cnt(function (r) { return r.lateMin > 0; }), 'More than ' + d.graceMin + ' min after the start', 'var(--warning)'],
-      ['absent', isToday ? 'Absent / not in yet' : 'Absent', cnt(function (r) { return r.status === 'absent' || r.status === 'not-in' || r.status === 'holiday-absent'; }), d.holiday ? 'Holiday team not in (warning, no deduction)' : 'No clock-in, not on leave', 'var(--critical)'],
+      ['absent', isToday ? 'Absent / not in yet' : 'Absent', cnt(function (r) { return r.status === 'absent' || r.status === 'not-in' || r.status === 'holiday-absent' || r.status === 'extra-absent'; }), d.holiday ? 'Holiday team not in (warning, no deduction)' : 'No clock-in, not on leave' + (d.rows.some(function (r) { return r.status === 'extra-absent'; }) ? ' (planned day off: warning only)' : ''), 'var(--critical)'],
       ['leave', 'On leave / holiday', cnt(function (r) { return r.status === 'leave' || r.status === 'holiday'; }), 'Approved leave or public holiday', 'var(--brand)'],
       ['issues', 'Left early / missed clock', cnt(function (r) { return r.earlyMin > 0 || r.status === 'no-clock-out' || r.status === 'no-clock-in' || r.status === 'worked-off' || r.status === 'holiday-worked'; }), 'Early leavers, missing clock-ins or clock-outs, day-off clock-ins', 'var(--warning)']
     ];
@@ -8622,18 +8635,18 @@
       if (f === 'scheduled' && sched.indexOf(r) === -1) return false;
       if (f === 'present' && !(r.status === 'present' || r.status === 'in' || r.status === 'holiday-worked')) return false;
       if (f === 'late' && !(r.lateMin > 0)) return false;
-      if (f === 'absent' && !(r.status === 'absent' || r.status === 'not-in' || r.status === 'holiday-absent')) return false;
+      if (f === 'absent' && !(r.status === 'absent' || r.status === 'not-in' || r.status === 'holiday-absent' || r.status === 'extra-absent')) return false;
       if (f === 'leave' && !(r.status === 'leave' || r.status === 'holiday')) return false;
       if (f === 'issues' && !(r.earlyMin > 0 || r.status === 'no-clock-out' || r.status === 'no-clock-in' || r.status === 'worked-off' || r.status === 'holiday-worked')) return false;
       return !q || r.name.toLowerCase().indexOf(q) !== -1;
     });
     if (f === 'late') list.sort(function (a, b) { return b.lateMin - a.lateMin; });
     var table = document.getElementById('attd-table');
-    table.innerHTML = '<thead><tr><th style="text-align:left;">Employee</th><th style="text-align:left;">Department</th><th style="text-align:left;">Shift</th><th>In</th><th>Out</th><th>Hours</th><th>Late In (min)</th><th>Early Out (min)</th><th title="Clocked out more than 30 minutes after the shift end, in half hours; on a planned public holiday every hour worked">Overtime (h)</th><th style="text-align:left;">Status</th></tr></thead><tbody>' +
+    table.innerHTML = '<thead><tr><th style="text-align:left;">Employee</th><th style="text-align:left;">Department</th><th style="text-align:left;">Shift</th><th>In</th><th>Out</th><th>Hours</th><th>Late In (min)</th><th>Early Out (min)</th><th title="Clocked out more than 30 minutes after the shift end, in half hours; on a planned public holiday or a planned day off every hour worked">Overtime (h)</th><th style="text-align:left;">Status</th></tr></thead><tbody>' +
       (list.length ? list.map(function (r) {
         return '<tr><td style="text-align:left;"><button type="button" data-attd-person="' + esc(r.empCode) + '"' + (r.leftOn ? ' data-attd-left="' + esc(r.leftOn) + '"' : '') + ' style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;">' + esc(r.name) + '</button>' +
           (r.leftOn ? ' <span style="font-size:10px; padding:1px 6px; border-radius:999px; background:color-mix(in srgb, var(--critical) 12%, transparent); color:var(--critical); white-space:nowrap;" title="Discharged: shown up to their last day">left ' + esc(r.leftOn.slice(8) + '/' + r.leftOn.slice(5, 7)) + '</span>' : '') + '</td>' +
-          '<td style="text-align:left;">' + esc(r.department) + '</td><td style="text-align:left;">' + (r.start ? esc(r.start + '–' + r.end) + (r.holidayPlanned ? ' <span class="hint" style="margin:0;">holiday team</span>' : '') : '<span class="hint" style="margin:0;">' + (r.holiday ? 'holiday' : 'off') + '</span>') +
+          '<td style="text-align:left;">' + esc(r.department) + '</td><td style="text-align:left;">' + (r.start ? esc(r.start + '–' + r.end) + (r.holidayPlanned ? ' <span class="hint" style="margin:0;">holiday team</span>' : r.extraPlanned ? ' <span class="hint" style="margin:0;">planned day off</span>' : '') : '<span class="hint" style="margin:0;">' + (r.holiday ? 'holiday' : 'off') + '</span>') +
             (r.dayAs ? '<div class="hint" style="margin:0; font-size:11px;">' + esc(r.dayAs) + '</div>' : '') + '</td>' +
           '<td>' + esc(r.arrived) + '</td><td>' + esc(r.left) + '</td><td>' + attdHrs_(r.hours) + '</td>' +
           '<td' + (r.lateMin ? ' style="color:var(--critical); font-weight:700;"' : '') + '>' + (r.lateMin || '') + '</td><td' + (r.earlyMin ? ' style="color:var(--warning); font-weight:700;"' : '') + '>' + (r.earlyMin || '') + '</td>' +
@@ -8650,36 +8663,49 @@
     });
   }
   function openHolidayPlan_() {
-    var d = attdState.data; if (!d || !d.holiday) return;
-    var people = d.rows.filter(function (r) { return !d.holidayVegNightOnly || String(r.department).toLowerCase() === 'veg night'; })   // §88
+    var d = attdState.data; if (!d) return;
+    var hol = !!d.holiday;   // §210: any other day = people working on their DAY OFF (e.g. a Sunday team); only people who are off
+    var dayName = function (iso) { var t = new Date(iso + 'T00:00:00Z'); return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][t.getUTCDay()] + ' ' + t.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t.getUTCMonth()]; };
+    var people = d.rows.filter(function (r) { return hol ? (!d.holidayVegNightOnly || String(r.department).toLowerCase() === 'veg night') : (r.extraPlanned || !r.start) && r.status !== 'left'; })   // §88
+      .filter(function (r) { return hol || !attdState.dept || r.department === attdState.dept; })
       .sort(function (a, b) { return (a.department + a.name).localeCompare(b.department + b.name); });
     var opts = function (sel) { return d.timetables.map(function (t) { return '<option' + (t === sel ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); };
-    document.getElementById('casual-weeks-title').textContent = 'Who works ' + d.holiday + ' (' + d.date + ')';
-    document.getElementById('casual-weeks-sub').innerHTML = 'Tick everyone who must work and choose their shift time. Ticked people who do not clock in are absent; the hours they work are paid as overtime. Everyone else is off for the holiday.' +
-      '<div class="toolbar" style="margin:10px 0 0;"><button class="btn" id="holplan-save" type="button">Save holiday team</button><span class="save-status" id="holplan-status"></span></div>';
-    document.getElementById('casual-weeks-body').innerHTML = '<table class="data-table"><thead><tr><th>Works</th><th style="text-align:left;">Employee</th><th style="text-align:left;">Department</th><th style="text-align:left;">Shift time</th></tr></thead><tbody>' +
+    var isOn = function (r) { return hol ? r.holidayPlanned : r.extraPlanned; };
+    var saveLabel = hol ? 'Save holiday team' : 'Save who works';
+    document.getElementById('casual-weeks-title').textContent = hol ? 'Who works ' + d.holiday + ' (' + d.date + ')' : 'Who works on their day off, ' + dayName(d.date);
+    document.getElementById('casual-weeks-sub').innerHTML = (hol ? 'Tick everyone who must work and choose their shift time. Ticked people who do not clock in are absent; the hours they work are paid as overtime. Everyone else is off for the holiday.'
+        : 'Everyone who is off on ' + esc(dayName(d.date)) + (attdState.dept ? ' in ' + esc(attdState.dept) : '') + '. Tick who must come in and choose their shift time. Ticked people who do not clock in show as <strong>absent (a warning, no pay is taken off)</strong>; every hour they work is overtime, offered under Accept in From clock-ins. Drivers\' package Sundays still apply.' +
+          (d.rows.some(function (r) { return r.extraPlanned && attdState.dept && r.department !== attdState.dept; }) ? ' People planned in other departments stay planned.' : '')) +
+      '<div class="toolbar" style="margin:10px 0 0;"><button class="btn" id="holplan-save" type="button">' + saveLabel + '</button><span class="save-status" id="holplan-status"></span></div>';
+    document.getElementById('casual-weeks-body').innerHTML = !people.length ? '<p class="hint">Nobody is off that day' + (attdState.dept ? ' in ' + esc(attdState.dept) : '') + '.</p>' : '<table class="data-table"><thead><tr><th>Works</th><th style="text-align:left;">Employee</th><th style="text-align:left;">Department</th><th style="text-align:left;">Shift time</th></tr></thead><tbody>' +
       people.map(function (r) {
-        var dflt = r.holidayPlanned ? r.timetable : (r.planDefault || r.normalTimetable || (d.timetables.indexOf(d.holShiftTt || 'HOLIDAY SHIFT') !== -1 ? (d.holShiftTt || 'HOLIDAY SHIFT') : d.timetables[0]));
-        return '<tr><td><input type="checkbox" data-holplan="' + esc(r.empCode) + '"' + (r.holidayPlanned ? ' checked' : '') + '></td><td style="text-align:left;">' + esc(r.name) + '</td><td style="text-align:left;">' + esc(r.department) + '</td>' +
+        var dflt = isOn(r) ? r.timetable : hol ? (r.planDefault || r.normalTimetable || (d.timetables.indexOf(d.holShiftTt || 'HOLIDAY SHIFT') !== -1 ? (d.holShiftTt || 'HOLIDAY SHIFT') : d.timetables[0]))
+          : (r.usualTimetable && d.timetables.indexOf(r.usualTimetable) !== -1 ? r.usualTimetable : d.timetables[0]);
+        if (!hol && r.extraFrom === 'december') return '<tr><td>✓</td><td style="text-align:left;">' + esc(r.name) + '</td><td style="text-align:left;">' + esc(r.department) + '</td><td style="text-align:left;">' + esc(r.start + '–' + r.end) + ' <span class="hint" style="margin:0;">added in the December Planner (change it there)</span></td></tr>';   // §210
+        return '<tr><td><input type="checkbox" data-holplan="' + esc(r.empCode) + '"' + (isOn(r) ? ' checked' : '') + '></td><td style="text-align:left;">' + esc(r.name) + '</td><td style="text-align:left;">' + esc(r.department) + '</td>' +
           '<td style="text-align:left;"><select data-holplan-tt="' + esc(r.empCode) + '" style="font-size:12px; padding:5px 6px;">' + opts(dflt) + '</select></td></tr>';
       }).join('') + '</tbody></table>';
     document.getElementById('casual-weeks-modal').classList.add('active');
     document.getElementById('holplan-save').addEventListener('click', function () {
       var btn = this, st = document.getElementById('holplan-status');
-      var items = [];
+      var items = [], shown = {};
       Array.prototype.forEach.call(document.querySelectorAll('#casual-weeks-body [data-holplan]'), function (cb) {
+        var code = cb.getAttribute('data-holplan'); shown[code] = true;
         if (!cb.checked) return;
-        var code = cb.getAttribute('data-holplan');
         items.push({ empCode: code, timetable: document.querySelector('#casual-weeks-body [data-holplan-tt="' + code + '"]').value });
       });
+      // §210 the server replaces the whole day's plan: keep people planned in departments not shown (department filter)
+      if (!hol) d.rows.forEach(function (r) { if (r.extraPlanned && !shown[r.empCode] && r.extraFrom === 'plan') items.push({ empCode: r.empCode, timetable: r.timetable }); });
+      var planned = items.length;
       btn.disabled = true; btn.textContent = 'Saving…'; flashStatus(st, 'Saving…', 'save-status', 0);
       callApi('setHolidayRoster', { date: d.date, items: JSON.stringify(items) }).then(function (res) {
-        btn.disabled = false; btn.textContent = 'Save holiday team';
+        btn.disabled = false; btn.textContent = saveLabel;
         if (!res || !res.ok) { flashStatus(st, (res && res.error) || 'Could not save', 'save-status err', 8000); return; }
         document.getElementById('casual-weeks-modal').classList.remove('active');
         attdState.data = res; renderAttendanceDay_();
-        flashStatus(document.getElementById('attd-status'), items.length + ' planned to work ' + d.holiday, 'save-status ok', 4000);
-      }).catch(function () { btn.disabled = false; btn.textContent = 'Save holiday team'; flashStatus(st, 'Network error', 'save-status err', 6000); });
+        if (typeof attPayState !== 'undefined') attPayState.data = null;   // §210 From clock-ins reloads with the new plan next time it is opened
+        flashStatus(document.getElementById('attd-status'), planned + ' planned to work ' + (hol ? d.holiday : 'on ' + dayName(d.date)), 'save-status ok', 4000);
+      }).catch(function () { btn.disabled = false; btn.textContent = saveLabel; flashStatus(st, 'Network error', 'save-status err', 6000); });
     });
   }
   var ATT_PERSON_DAYS_ = 45;   // §136 (Shane, 21 Nov): a person's attendance view shows the last 45 days (was 14)
