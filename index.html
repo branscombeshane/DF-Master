@@ -2227,7 +2227,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-08.302-sage-line-diff';
+  var FRONTEND_BUILD = '2026-12-08.303-sage-movement';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -11355,10 +11355,10 @@
       var p = r.pnl, ex = r.existing || {};
       // §208 (Shane, 8 Dec 2026): "show which line differs from what was saved": a Difference column, differing lines in red
       var showDiff = !!ex.exists, diffs = [];
-      var dCell = function (a, b) {   // a = from Sage/Zoho, b = saved; difference = saved minus source, as the app holds it
+      var dCell = function (a, b) {   // a = from Sage/Zoho, b = saved; §209: movement = latest source minus saved
         if (!showDiff) return '';
         if (a === null || a === undefined || b === null || b === undefined) return '<td style="text-align:right;">—</td>';
-        var d = Math.round((b - a) * 100) / 100;
+        var d = Math.round((a - b) * 100) / 100;
         return Math.abs(d) > 1 ? '<td style="text-align:right; color:var(--critical); font-weight:700;">' + (d > 0 ? '+' : '−') + moneyExact(Math.abs(d)) + '</td>' : '<td style="text-align:right; color:var(--good);">✓</td>';
       };
       var sumRow = function (label, a, b, bold) {
@@ -11372,7 +11372,7 @@
       var summaryRows = sumRow('Turnover', p.turnover, ex.turnover) + sumRow('Cost of sales', p.cos, ex.cos) + sumRow('Gross profit', p.gross, exGross) +
         sumRow('Expenses (net of other income)', p.totalExpenses, ex.exists ? ex.totalExpenses : null) + sumRow('Net profit', p.net, exNet, true);
       diffs = diffs.filter(function (x) { return x === 'Turnover' || x === 'Cost of sales' || x === 'Expenses (net of other income)'; });   // gross / net only follow from these
-      h += '<table class="data-table sage-cmp" style="margin-top:6px;"><tr><th></th><th style="text-align:right;">From ' + sageSourceName_(r.entity) + '</th><th style="text-align:right;">Saved in the app</th>' + (showDiff ? '<th style="text-align:right;">Saved − ' + sageSourceName_(r.entity) + '</th>' : '') + '</tr>' + summaryRows + '</table>';
+      h += '<table class="data-table sage-cmp" style="margin-top:6px;"><tr><th></th><th style="text-align:right;">From ' + sageSourceName_(r.entity) + '</th><th style="text-align:right;">Saved in the app</th>' + (showDiff ? '<th style="text-align:right;">' + sageSourceName_(r.entity) + ' − saved</th>' : '') + '</tr>' + summaryRows + '</table>';
       if (p.excluded && p.excluded.length) h += '<p class="panel-note">Left out as instructed: ' + p.excluded.map(function (x) { return esc(x.name) + ' (' + sageMoney_(x.amount) + ')'; }).join(', ') + '.</p>';
       // Cost of sales accounts (only the total is saved, so the app cannot say which account changed)
       var cosBad = diffs.indexOf('Cost of sales') !== -1;
@@ -11388,7 +11388,7 @@
       Object.keys(savedBy).forEach(function (k) { if (!seen[k]) lines.push({ category: k, a: 0, b: savedBy[k], onlySaved: true }); });
       var badLines = lines.filter(function (l) { return showDiff && l.b !== null && Math.abs(l.b - l.a) > 1; });
       h += '<details style="margin-top:6px;"' + (badLines.length ? ' open' : '') + '><summary>' + p.expenses.length + ' expense lines' + (badLines.length ? ' <span style="color:var(--critical); font-weight:700;">(' + badLines.length + ' differ' + (badLines.length === 1 ? 's' : '') + ')</span>' : '') + '</summary><table class="data-table sage-exp">' +
-        (showDiff ? '<tr><th></th><th style="text-align:right;">From ' + sageSourceName_(r.entity) + '</th><th style="text-align:right;">Saved</th><th style="text-align:right;">Saved − ' + sageSourceName_(r.entity) + '</th></tr>' : '') +
+        (showDiff ? '<tr><th></th><th style="text-align:right;">From ' + sageSourceName_(r.entity) + '</th><th style="text-align:right;">Saved</th><th style="text-align:right;">' + sageSourceName_(r.entity) + ' − saved</th></tr>' : '') +
         lines.map(function (l) {
           var bad = badLines.indexOf(l) !== -1, st = bad ? ' style="color:var(--critical);"' : '';
           var tag = l.onlySaved ? ' <span class="hint" style="margin:0;">(saved, no longer in ' + sageSourceName_(r.entity) + ')</span>' : l.onlySource ? ' <span class="hint" style="margin:0;">(new, not saved)</span>' : '';
