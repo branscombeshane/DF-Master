@@ -708,6 +708,8 @@
     overflow-y: auto;
   }
   .modal-overlay.active { display: flex; }
+  /* §213: the Owner password box opens from inside other windows (Edit employee etc.): always on top of them */
+  #owner-unlock-modal { z-index: 60; }
   .modal-card {
     background: var(--card); border: 1px solid var(--border); border-radius: 14px;
     padding: 28px 26px; width: 100%; max-width: 380px;
@@ -2228,7 +2230,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-08.305-planned-absent-discipline';
+  var FRONTEND_BUILD = '2026-12-08.306-discharge-no-pw';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
