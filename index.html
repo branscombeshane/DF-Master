@@ -1676,9 +1676,9 @@
             <label for="leave-year" style="font-size:13px; font-weight:600; color:var(--text-secondary);">Year</label>
             <select id="leave-year"></select>
             <select id="leave-dept" aria-label="Department"><option value="">All departments</option></select>
-            <input type="search" id="leave-search" placeholder="Search name" style="max-width:220px;">
-            <button class="btn" id="leave-capture-btn" type="button">+ Capture leave</button>
+            <input type="search" id="leave-search" placeholder="Filter the list by name" aria-label="Filter the list by name" style="max-width:220px;">
             <span class="save-status" id="leave-status"></span>
+            <button class="btn" id="leave-capture-btn" type="button" style="margin-left:auto;" title="Capture leave for anyone (the person is chosen in the form)">+ Capture leave</button>
           </div>
           <div id="leave-note" class="hint" style="margin:0 0 10px;"></div>
           <div id="leave-tiles"></div>
@@ -1686,7 +1686,7 @@
         </div>
         <div class="panel" data-attpanel="absent">
           <h2>Absent management</h2>
-          <p class="panel-sub">Every day someone had a shift but did not clock in (not on leave, not a public holiday), for one clock-ins pay period (20th to 19th, the same period as Payroll → From clock-ins). Check each one: <strong>Confirm absent</strong> if they really were absent, or <strong>Add leave</strong> if they bring a sick note (or other leave) later; the day then becomes leave and is not deducted. <strong>The Absent pay deduction for a person can only be accepted once all their absent days in the period are checked.</strong> Missed a clock-in but was at work? Click the name and add the missed clock-in instead.</p>
+          <p class="panel-sub">Every day someone had a shift but did not clock in (not on leave, not a public holiday), for one clock-ins pay period (20th to 19th, the same period as Payroll → From clock-ins). Check each one: <strong>Confirm absent</strong> if they really were absent, or <strong>Add leave</strong> if they bring a sick note (or other leave) later; the day then becomes leave and is not deducted. <strong>The Absent pay deduction for a person can only be accepted once all their absent days in the period are checked.</strong> Missed a clock-in but was at work? Click the name and add the missed clock-in instead. Confirmed absent days show in <strong>Discipline</strong>. Someone planned to work on a day off or a public holiday who did not come is listed too: confirm it for a warning in Discipline (no pay is taken off), or mark it <strong>Excused</strong> if they had permission.</p>
           <div class="toolbar">
             <label for="abs-month" style="font-size:13px; font-weight:600; color:var(--text-secondary);">Pay month</label>
             <select id="abs-month"></select>
@@ -2228,7 +2228,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-08.304-day-off-team';
+  var FRONTEND_BUILD = '2026-12-08.305-planned-absent-discipline';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -5264,7 +5264,7 @@
     if (r.holWorkHours > 0 && !r.accepted.HolWork && !c.holwork) out.push({ cat: 'decide', text: 'Clocked in on a public holiday, not planned: <strong>' + r.holWorkHours + ' h</strong> (' + r.holWorked.map(function (o) { return esc(attPayDate_(o.date)); }).join(', ') + ')',
       buttons: btn('Pay as overtime', 'data-attpay-holwork="' + id + '"') + btn('Don\'t pay', 'data-apcheck="set|holwork|' + id + '|"', true) });
     var haX = (r.holAbsent || []).filter(function (o) { return o.extra; }).length, haWhat = !haX ? 'the holiday team' : haX === (r.holAbsent || []).length ? 'a planned day off' : 'a planned day';   // §210
-    if ((r.holAbsent || []).length && !c.holabsent) out.push({ cat: 'decide', text: 'Absent on ' + haWhat + ' (' + r.holAbsent.map(function (o) { return esc(attPayDate_(o.date)); }).join(', ') + '): give a warning (Attendance → Discipline). No pay is taken off.',
+    if ((r.holAbsent || []).length && !c.holabsent) out.push({ cat: 'decide', text: 'Absent on ' + haWhat + ' (' + r.holAbsent.map(function (o) { return esc(attPayDate_(o.date)); }).join(', ') + '): confirm it in Attendance → Absent Management, then give the warning in Discipline. No pay is taken off.',
       buttons: btn('Warning given', 'data-apcheck="set|holabsent|' + id + '|"', true) });
     return out;
   }
@@ -7391,20 +7391,23 @@
     var ds = document.getElementById('abs-dept');
     ds.innerHTML = '<option value="">All departments</option>' + Object.keys(depts).sort().map(function (n) { return '<option' + (n === absState.dept ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
     document.getElementById('abs-note').innerHTML = 'Clock-ins from <strong>' + esc(attPayDate_(d.from)) + '</strong> to <strong>' + esc(attPayDate_(d.to)) + '</strong>' + (d.today < d.to ? ' (so far, up to today)' : '') + '.';
-    var c = { check: 0, confirmed: 0, leave: 0 }, people = {};
-    d.rows.forEach(function (x) { if (!absState.dept || x.department === absState.dept) { c[x.status]++; if (x.status === 'check') people[x.employeeId] = 1; } });
+    var c = { check: 0, confirmed: 0, leave: 0 }, people = {}, plannedCheck = 0, plannedConf = 0;
+    d.rows.forEach(function (x) { if (!absState.dept || x.department === absState.dept) { c[x.status]++; if (x.status === 'check') { if (x.planned) plannedCheck++; else people[x.employeeId] = 1; } if (x.status === 'confirmed' && x.planned) plannedConf++; } });
+    var nPeople = Object.keys(people).length;
     var tile = function (k, name, val, cap, color) { return '<button type="button" class="kpi-card" data-abs-tile="' + k + '" style="--dot:' + color + ';' + (absState.filter === k ? 'outline:2px solid var(--brand);' : '') + '"><div class="kpi-head"><span class="name">' + name + '</span></div><div class="big">' + val + '</div><div class="cap">' + cap + '</div></button>'; };
     var tEl = document.getElementById('abs-tiles');
     tEl.innerHTML = '<div class="kpi-grid casual-tiles" style="margin-bottom:12px;">' +
-      tile('check', 'To check', c.check, c.check ? Object.keys(people).length + ' people; their Absent deduction waits for this' : 'Nothing waiting', c.check ? 'var(--critical)' : 'var(--good)') +
-      tile('confirmed', 'Confirmed absent', c.confirmed, 'Will be deducted when Absent is accepted', 'var(--warning)') +
-      tile('leave', 'Changed to leave', c.leave, 'Leave added here (sick note etc.)', 'var(--brand)') +
+      tile('check', 'To check', c.check, c.check ? (nPeople ? nPeople + ' people; their Absent deduction waits for this' : '') + (nPeople && plannedCheck ? '; ' : '') + (plannedCheck ? plannedCheck + ' on a planned day (warning only)' : '') : 'Nothing waiting', c.check ? 'var(--critical)' : 'var(--good)') +
+      tile('confirmed', 'Confirmed absent', c.confirmed, plannedConf ? 'Shown in Discipline; ' + plannedConf + ' on a planned day (no pay taken off)' : 'Shown in Discipline; deducted when Absent is accepted', 'var(--warning)') +
+      tile('leave', 'Changed to leave', c.leave, 'Leave added here (sick note etc.) or excused', 'var(--brand)') +
       tile('', 'All absent days', c.check + c.confirmed + c.leave, 'Click to show everything', 'var(--text-muted)') + '</div>';
     Array.prototype.forEach.call(tEl.querySelectorAll('[data-abs-tile]'), function (b) { b.addEventListener('click', function () { absState.filter = b.getAttribute('data-abs-tile'); renderAbsences_(); }); });
     var rows = absShown_(), wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    var stat = function (x) {
-      if (x.status === 'check') return '<strong style="color:var(--critical);">To check</strong>';
-      if (x.status === 'confirmed') return '<span style="color:var(--warning); font-weight:600;">Absent</span> <span style="font-size:11px; color:var(--text-muted);">' + esc(x.by) + ' ' + esc(x.at.slice(5, 16)) + '</span>';
+    var stat = function (x) {   // §211 planned day off / holiday team: warning only, never deducted
+      var pl = x.planned ? '<div style="font-size:11px; color:var(--text-muted);">' + esc(x.planned) + ': ' + (x.excused ? 'excused, not in Discipline' : 'warning only (Discipline), no pay taken off') + '</div>' : '';
+      if (x.status === 'check') return '<strong style="color:var(--critical);">To check</strong>' + pl;
+      if (x.status === 'confirmed') return '<span style="color:var(--warning); font-weight:600;">Absent</span> <span style="font-size:11px; color:var(--text-muted);">' + esc(x.by) + ' ' + esc(x.at.slice(5, 16)) + '</span>' + pl;
+      if (x.excused) return '<span style="color:var(--brand); font-weight:600;">Excused</span> <span style="font-size:11px; color:var(--text-muted);">' + esc(x.by) + ' ' + esc(x.at.slice(5, 16)) + '</span>' + pl;
       return '<span style="color:var(--brand); font-weight:600;">' + esc(x.leaveType || 'Leave') + '</span> <span style="font-size:11px; color:var(--text-muted);">' + esc(x.by) + ' ' + esc(x.at.slice(5, 16)) + '</span>' +
         (x.deductionAccepted ? '<div style="font-size:11px; color:var(--critical);">Absent already accepted in Pay Adjustments: delete and accept again</div>' : '');
     };
@@ -7415,12 +7418,14 @@
           '<td style="text-align:left;"><button type="button" class="linklike" data-abs-person="' + esc(x.empCode) + '" data-abs-date="' + esc(x.date) + '" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;" title="Open their days (add a missed clock-in there)">' + esc(x.name) + '</button></td>' +
           '<td style="text-align:left;">' + esc(x.department) + '</td><td style="text-align:left;">' + esc(x.shift) + '</td><td style="text-align:left; font-size:13px;">' + stat(x) + '</td>' +
           '<td style="white-space:nowrap;">' + (x.status === 'check' ? '<button class="btn small" type="button" data-abs-confirm="' + key + '">Confirm absent</button> ' : '') +
-          (x.status === 'confirmed' ? '<button class="btn secondary small" type="button" data-abs-undo="' + key + '">Undo</button> ' : '') +
-          (x.status !== 'leave' ? '<button class="btn secondary small" type="button" data-abs-leave="' + key + '">Add leave</button>' : '') + '</td></tr>';
+          (x.status === 'check' && x.planned ? '<button class="btn secondary small" type="button" data-abs-excuse="' + key + '" title="They had permission not to come: no warning">Excused</button> ' : '') +
+          (x.status === 'confirmed' || x.excused ? '<button class="btn secondary small" type="button" data-abs-undo="' + key + '">Undo</button> ' : '') +
+          (x.status !== 'leave' && !x.planned ? '<button class="btn secondary small" type="button" data-abs-leave="' + key + '">Add leave</button>' : '') + '</td></tr>';
       }).join('') : '<tr><td colspan="6" style="text-align:left;">' + (absState.filter === 'check' ? 'Nothing to check. ' : '') + 'No absent days here.</td></tr>') + '</tbody>';
     var bulk = document.getElementById('abs-confirm-all'), toCheck = rows.filter(function (x) { return x.status === 'check'; });
     bulk.style.display = toCheck.length > 1 ? '' : 'none'; bulk.textContent = 'Confirm all ' + toCheck.length + ' shown as absent';
     Array.prototype.forEach.call(document.querySelectorAll('[data-abs-confirm]'), function (b) { b.addEventListener('click', function () { absCall_({ op: 'confirm', items: b.getAttribute('data-abs-confirm') }, b, 'Confirmed absent'); }); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-abs-excuse]'), function (b) { b.addEventListener('click', function () { absCall_({ op: 'excuse', items: b.getAttribute('data-abs-excuse') }, b, 'Excused'); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-abs-undo]'), function (b) { b.addEventListener('click', function () { absCall_({ op: 'undo', items: b.getAttribute('data-abs-undo') }, b, 'Back to check'); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-abs-leave]'), function (b) { b.addEventListener('click', function () { openAbsLeave_(b.getAttribute('data-abs-leave')); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-abs-person]'), function (b) { b.addEventListener('click', function () { openAttendancePerson_(b.getAttribute('data-abs-person'), b.getAttribute('data-abs-date')); }); });
@@ -9100,7 +9105,11 @@
     var ld = document.getElementById('leave-dept');
     if (ld) ld.addEventListener('change', function () { leaveState.dept = ld.value; renderLeaveTaken_(); });
     var cb = document.getElementById('leave-capture-btn');
-    if (cb) cb.addEventListener('click', function () { openLeaveCapture_(); });
+    if (cb) cb.addEventListener('click', function () {   // §212: the name filter is not needed; if it leaves exactly one person, start with them
+      var d = leaveState.data, q = String(leaveState.search || '').trim().toLowerCase(), hit = [];
+      if (d && q) hit = (d.employees || []).filter(function (e) { return String(e.name || '').toLowerCase().indexOf(q) !== -1 && (!leaveState.dept || e.department === leaveState.dept); });
+      openLeaveCapture_(hit.length === 1 ? hit[0].id : undefined);
+    });
     var lcFrom = document.getElementById('lc-from'), lcTo = document.getElementById('lc-to'), lcHalf = document.getElementById('lc-half');
     if (lcFrom) lcFrom.addEventListener('change', function () { if (!lcTo.value || lcTo.value < lcFrom.value) lcTo.value = lcFrom.value; leaveCaptureDays_(); });
     if (lcTo) lcTo.addEventListener('change', leaveCaptureDays_);
