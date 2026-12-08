@@ -2227,7 +2227,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-07.301-clockins-tab';
+  var FRONTEND_BUILD = '2026-12-08.302-sage-line-diff';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -11353,16 +11353,51 @@
         (r.receivedAt ? ' <span class="panel-note" style="font-style:normal;">(from ' + sageSourceName_(r.entity) + ', received ' + esc(String(r.receivedAt).replace('T', ' ')) + ')</span>' : '');
       if (r.error && !r.pnl) { h += '<p class="error-text">' + esc(r.error) + '</p></div>'; return; }
       var p = r.pnl, ex = r.existing || {};
-      h += '<table class="data-table" style="margin-top:6px;"><tr><th></th><th style="text-align:right;">From ' + sageSourceName_(r.entity) + '</th><th style="text-align:right;">Saved in the app</th></tr>' +
-        '<tr><td>Turnover</td><td style="text-align:right;">' + sageMoney_(p.turnover) + '</td><td style="text-align:right;">' + (ex.exists ? sageMoney_(ex.turnover) : '—') + '</td></tr>' +
-        '<tr><td>Cost of sales</td><td style="text-align:right;">' + sageMoney_(p.cos) + '</td><td style="text-align:right;">' + (ex.exists ? sageMoney_(ex.cos) : '—') + '</td></tr>' +
-        '<tr><td>Gross profit</td><td style="text-align:right;">' + sageMoney_(p.gross) + '</td><td style="text-align:right;">' + (ex.exists && ex.turnover !== null ? sageMoney_(ex.turnover - ex.cos) : '—') + '</td></tr>' +
-        '<tr><td>Expenses (net of other income)</td><td style="text-align:right;">' + sageMoney_(p.totalExpenses) + '</td><td style="text-align:right;">' + (ex.exists ? sageMoney_(ex.totalExpenses) : '—') + '</td></tr>' +
-        '<tr><td><strong>Net profit</strong></td><td style="text-align:right;"><strong>' + sageMoney_(p.net) + '</strong></td><td style="text-align:right;">' + (ex.exists && ex.turnover !== null ? sageMoney_(ex.turnover - ex.cos - ex.totalExpenses) : '—') + '</td></tr></table>';
+      // §208 (Shane, 8 Dec 2026): "show which line differs from what was saved": a Difference column, differing lines in red
+      var showDiff = !!ex.exists, diffs = [];
+      var dCell = function (a, b) {   // a = from Sage/Zoho, b = saved; difference = saved minus source, as the app holds it
+        if (!showDiff) return '';
+        if (a === null || a === undefined || b === null || b === undefined) return '<td style="text-align:right;">—</td>';
+        var d = Math.round((b - a) * 100) / 100;
+        return Math.abs(d) > 1 ? '<td style="text-align:right; color:var(--critical); font-weight:700;">' + (d > 0 ? '+' : '−') + moneyExact(Math.abs(d)) + '</td>' : '<td style="text-align:right; color:var(--good);">✓</td>';
+      };
+      var sumRow = function (label, a, b, bold) {
+        var bad = showDiff && a !== null && b !== null && b !== undefined && Math.abs(b - a) > 1;
+        if (bad) diffs.push(label);
+        var st = bad ? ' style="color:var(--critical);"' : '';
+        return '<tr' + (bad ? ' data-sage-differs="1"' : '') + '><td' + st + '>' + (bold ? '<strong>' + label + '</strong>' : label) + (bad ? ' ⚠' : '') + '</td><td style="text-align:right;">' + (bold ? '<strong>' + sageMoney_(a) + '</strong>' : sageMoney_(a)) + '</td><td style="text-align:right;"' + st + '>' + (ex.exists && b !== null && b !== undefined ? sageMoney_(b) : '—') + '</td>' + dCell(a, b) + '</tr>';
+      };
+      var exGross = ex.exists && ex.turnover !== null ? ex.turnover - ex.cos : null;
+      var exNet = ex.exists && ex.turnover !== null ? ex.turnover - ex.cos - ex.totalExpenses : null;
+      var summaryRows = sumRow('Turnover', p.turnover, ex.turnover) + sumRow('Cost of sales', p.cos, ex.cos) + sumRow('Gross profit', p.gross, exGross) +
+        sumRow('Expenses (net of other income)', p.totalExpenses, ex.exists ? ex.totalExpenses : null) + sumRow('Net profit', p.net, exNet, true);
+      diffs = diffs.filter(function (x) { return x === 'Turnover' || x === 'Cost of sales' || x === 'Expenses (net of other income)'; });   // gross / net only follow from these
+      h += '<table class="data-table sage-cmp" style="margin-top:6px;"><tr><th></th><th style="text-align:right;">From ' + sageSourceName_(r.entity) + '</th><th style="text-align:right;">Saved in the app</th>' + (showDiff ? '<th style="text-align:right;">Saved − ' + sageSourceName_(r.entity) + '</th>' : '') + '</tr>' + summaryRows + '</table>';
       if (p.excluded && p.excluded.length) h += '<p class="panel-note">Left out as instructed: ' + p.excluded.map(function (x) { return esc(x.name) + ' (' + sageMoney_(x.amount) + ')'; }).join(', ') + '.</p>';
-      h += '<details style="margin-top:6px;"><summary>' + p.expenses.length + ' expense lines</summary><table class="data-table">' +
-        p.expenses.map(function (l) { return '<tr><td>' + esc(l.category) + '</td><td style="text-align:right;">' + moneyExact(l.amount) + '</td></tr>'; }).join('') + '</table></details>';
-      if (r.differs) h += '<p class="error-text">Differs from what is saved.</p>';
+      // Cost of sales accounts (only the total is saved, so the app cannot say which account changed)
+      var cosBad = diffs.indexOf('Cost of sales') !== -1;
+      if (p.cosLines && p.cosLines.length) {
+        h += '<details style="margin-top:6px;"' + (cosBad ? ' open' : '') + '><summary>' + p.cosLines.length + ' cost of sales account' + (p.cosLines.length === 1 ? '' : 's') + (cosBad ? ' <span style="color:var(--critical); font-weight:700;">(total differs)</span>' : '') + '</summary>' +
+          (cosBad ? '<p class="panel-note" style="margin:4px 0;">Only the cost of sales <strong>total</strong> was saved, not each account, so the app cannot tell which account changed. These are ' + sageSourceName_(r.entity) + '\'s accounts now; compare them with the report from when the month was saved.</p>' : '') +
+          '<table class="data-table">' + p.cosLines.map(function (l) { return '<tr><td>' + esc(l.name) + '</td><td style="text-align:right;">' + moneyExact(l.amount) + '</td></tr>'; }).join('') + '</table></details>';
+      }
+      // Expense lines: each line against the saved line of the same name; lines only on one side are shown too
+      var savedBy = {}, savedList = (ex.exists && ex.expenses) || [];
+      savedList.forEach(function (l) { savedBy[l.category] = (savedBy[l.category] || 0) + l.amount; });
+      var seen = {}, lines = p.expenses.map(function (l) { seen[l.category] = true; return { category: l.category, a: l.amount, b: ex.exists ? (savedBy.hasOwnProperty(l.category) ? savedBy[l.category] : 0) : null, onlySource: ex.exists && !savedBy.hasOwnProperty(l.category) }; });
+      Object.keys(savedBy).forEach(function (k) { if (!seen[k]) lines.push({ category: k, a: 0, b: savedBy[k], onlySaved: true }); });
+      var badLines = lines.filter(function (l) { return showDiff && l.b !== null && Math.abs(l.b - l.a) > 1; });
+      h += '<details style="margin-top:6px;"' + (badLines.length ? ' open' : '') + '><summary>' + p.expenses.length + ' expense lines' + (badLines.length ? ' <span style="color:var(--critical); font-weight:700;">(' + badLines.length + ' differ' + (badLines.length === 1 ? 's' : '') + ')</span>' : '') + '</summary><table class="data-table sage-exp">' +
+        (showDiff ? '<tr><th></th><th style="text-align:right;">From ' + sageSourceName_(r.entity) + '</th><th style="text-align:right;">Saved</th><th style="text-align:right;">Saved − ' + sageSourceName_(r.entity) + '</th></tr>' : '') +
+        lines.map(function (l) {
+          var bad = badLines.indexOf(l) !== -1, st = bad ? ' style="color:var(--critical);"' : '';
+          var tag = l.onlySaved ? ' <span class="hint" style="margin:0;">(saved, no longer in ' + sageSourceName_(r.entity) + ')</span>' : l.onlySource ? ' <span class="hint" style="margin:0;">(new, not saved)</span>' : '';
+          return '<tr' + (bad ? ' data-sage-differs="1"' : '') + '><td' + st + '>' + esc(l.category) + (bad ? ' ⚠' : '') + tag + '</td><td style="text-align:right;">' + (l.onlySaved ? '—' : moneyExact(l.a)) + '</td>' + (showDiff ? '<td style="text-align:right;"' + st + '>' + (l.onlySource ? '—' : moneyExact(l.b)) + '</td>' + dCell(l.a, l.b) : '') + '</tr>';
+        }).join('') + '</table></details>';
+      if (r.differs) {
+        var what = diffs.map(function (x) { return x === 'Expenses (net of other income)' ? (badLines.length ? badLines.length + ' expense line' + (badLines.length === 1 ? '' : 's') + ' (' + badLines.map(function (l) { return esc(l.category); }).join(', ') + ')' : 'the expenses total') : x.toLowerCase(); });
+        h += '<p class="error-text">Differs from what is saved' + (what.length ? ': ' + what.join(' and ') : '') + '.</p>';
+      }
       if (r.saved) h += '<p style="color:var(--green,#1a7f37);"><strong>Saved.</strong></p>';
       if (r.error) h += '<p class="error-text">' + esc(r.error) + '</p>';
       h += '</div>';
