@@ -2023,6 +2023,7 @@
         <div class="toolbar">
           <input type="text" id="vehicles-search" placeholder="Search by license, code or VIN...">
           <select id="vehicles-type-filter"><option value="">All types</option></select>
+          <select id="vehicles-sort" title="Order of the list"><option value="code">Sort by code</option><option value="type">Group by type</option></select>
           <label style="font-size:12px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="vehicles-show-inactive" style="width:auto;">Show sold vehicles</label>
         </div>
         <div style="overflow-x:auto;">
@@ -2237,7 +2238,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-09.308-bonus-show-all';
+  var FRONTEND_BUILD = '2026-12-09.309-fleet-code-order';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -11137,8 +11138,12 @@
       }
       return true;
     }).sort(function (a, b) {
-      if (a.type !== b.type) return a.type < b.type ? -1 : 1;
-      return String(a.code) < String(b.code) ? -1 : 1;
+      // §217 code order by default (1, 2, ... 10 as numbers, not text); "Group by type" keeps the old order
+      if (document.getElementById('vehicles-sort').value === 'type' && a.type !== b.type) return a.type < b.type ? -1 : 1;
+      var na = Number(a.code), nb = Number(b.code), ca = String(a.code || '') !== '' && !isNaN(na), cb = String(b.code || '') !== '' && !isNaN(nb);
+      if (ca && cb && na !== nb) return na - nb;
+      if (ca !== cb) return ca ? -1 : 1;   // vehicles without a numeric code last
+      return String(a.code || '').localeCompare(String(b.code || ''), undefined, { numeric: true }) || String(a.license || '').localeCompare(String(b.license || ''));
     });
 
     var table = document.getElementById('vehicles-table');
@@ -11174,6 +11179,7 @@
 
   document.getElementById('vehicles-search').addEventListener('input', renderVehicleTable);
   document.getElementById('vehicles-type-filter').addEventListener('change', renderVehicleTable);
+  document.getElementById('vehicles-sort').addEventListener('change', renderVehicleTable);
   document.getElementById('vehicles-show-inactive').addEventListener('change', renderVehicleTable);
 
   function vehicleToday_() {
