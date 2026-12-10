@@ -1347,6 +1347,7 @@
             <select id="payroll-role-filter"><option value="">All roles</option></select>
             <label style="font-size:12px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="payroll-show-inactive" style="width:auto;">Show discharged</label>
             <button class="btn secondary small" type="button" id="payroll-roles-btn">Manage roles</button>
+            <button class="btn secondary small" type="button" id="payroll-export-btn" title="Download the list below as a PDF or Excel checklist (no pay figures)">⬇ Export checklist</button>
           </div>
           <div id="payroll-role-warn" style="display:none; margin:0 0 10px;"></div>
           <div style="overflow-x:auto;">
@@ -2238,7 +2239,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-09.310-extra-day-wording';
+  var FRONTEND_BUILD = '2026-12-10.311-roster-export';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -4749,6 +4750,7 @@
         '</tr>';
     }).join('') + '</tbody>';
     table.innerHTML = head + body;
+    state.rosterView = { active: activeRows, discharged: dischargedRows };   // §221 the Export checklist takes exactly these rows
 
     var dischargedWrap = document.getElementById('payroll-discharged-wrap');
     var dischargedTable = document.getElementById('payroll-table-discharged');
@@ -4791,6 +4793,157 @@
   document.getElementById('payroll-search').addEventListener('input', renderPayrollTable);
   document.getElementById('payroll-dept-filter').addEventListener('change', renderPayrollTable);
   document.getElementById('payroll-role-filter').addEventListener('change', renderPayrollTable);
+  // §221 Export checklist (Shane, 10 Dec 2026: "for HR to download when she needs a checklist for something").
+  // Exactly the rows the Roster shows (search, department, role, Show discharged), in the same order.
+  // Never any pay figure, for anyone: the columns are name, number, department, role, employed date, plus
+  // empty tick columns the user names (e.g. "Received, Signature").
+  document.getElementById('payroll-export-btn').addEventListener('click', function () { openRosterExport_(); });
+  function rosterExportData_(title, ticks) {
+    var v = state.rosterView || { active: [], discharged: [] };
+    var roleOf = function (e) { return [e.jobTitle || ''].concat((e.extraRoles || []).map(function (x) { return '+ ' + x; })).filter(Boolean).join(' '); };
+    var withLeft = v.discharged.length > 0;
+    var head = ['#', 'Name', 'Emp#', 'Department', 'Role', 'Employed'].concat(withLeft ? ['Left'] : []).concat(ticks);
+    var rows = v.active.concat(v.discharged).map(function (e, i) {
+      return [String(i + 1), e.name || '', String(e.employeeNumber || ''), e.department || '', roleOf(e), e.dateEmployed || '']
+        .concat(withLeft ? [e.active ? '' : (e.dateDischarged || 'yes')] : []).concat(ticks.map(function () { return ''; }));
+    });
+    var sel = function (id) { var el = document.getElementById(id); return el && el.value ? el.options[el.selectedIndex].text : ''; };
+    var f = [sel('payroll-dept-filter'), sel('payroll-role-filter')].filter(Boolean);
+    var q = document.getElementById('payroll-search').value.trim(); if (q) f.push('name contains "' + q + '"');
+    if (withLeft) f.push('incl. discharged');
+    var g = (state.companyGroups || []).filter(function (x) { return x.key === state.companyGroup; })[0];
+    var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    return { title: title || 'Staff checklist', company: g ? g.name : '', filters: f.length ? f.join(' · ') : 'Everyone current', today: today,
+      head: head, rows: rows, nTicks: ticks.length, file: sanitizeFilenamePart_((title || 'Staff checklist') + ' ' + today) };
+  }
+  function openRosterExport_() {
+    var v = state.rosterView || { active: [], discharged: [] }, n = v.active.length + v.discharged.length;
+    document.getElementById('casual-weeks-title').textContent = 'Export checklist';
+    document.getElementById('casual-weeks-sub').textContent = 'Downloads the ' + n + ' ' + (n === 1 ? 'person' : 'people') + ' listed on the Roster now (use the search, department and role filters first), with empty columns to tick or sign. No pay figures.';
+    document.getElementById('casual-weeks-body').innerHTML =
+      '<div class="form-grid" style="grid-template-columns:1fr; gap:10px; max-width:520px;">' +
+      '<label style="font-size:13px;">What is it for? <span style="color:var(--text-muted);">(the heading)</span><input type="text" id="rx-title" maxlength="80" placeholder="e.g. Overalls handed out"></label>' +
+      '<label style="font-size:13px;">Columns to tick <span style="color:var(--text-muted);">(comma between them, up to 6)</span><input type="text" id="rx-ticks" maxlength="120" value="Done"></label>' +
+      '</div><div class="toolbar" style="margin-top:12px;">' +
+      '<button class="btn small" type="button" id="rx-pdf"' + (n ? '' : ' disabled') + '>⬇ PDF</button>' +
+      '<button class="btn small" type="button" id="rx-xlsx"' + (n ? '' : ' disabled') + '>⬇ Excel</button>' +
+      '<span class="save-status" id="rx-status">' + (n ? '' : 'Nobody matches the Roster filters.') + '</span></div>';
+    document.getElementById('casual-weeks-modal').classList.add('active');
+    var go = function (btn, kind) {
+      var label = btn.textContent, st = document.getElementById('rx-status');
+      var ticks = document.getElementById('rx-ticks').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 6);
+      var data = rosterExportData_(document.getElementById('rx-title').value.trim(), ticks);
+      btn.disabled = true; btn.textContent = 'Making…'; flashStatus(st, 'Making the ' + (kind === 'pdf' ? 'PDF' : 'Excel file') + '…', 'save-status', 0);
+      setTimeout(function () {   // let the loading text show before the work
+        try {
+          if (kind === 'pdf') rosterExportPdf_(data); else rosterExportXlsx_(data);
+          flashStatus(st, 'Downloaded', 'save-status ok', 4000);
+        } catch (err) { flashStatus(st, (err && err.message) || 'Could not make the file', 'save-status err', 9000); }
+        btn.disabled = false; btn.textContent = label;
+      }, 30);
+    };
+    document.getElementById('rx-pdf').addEventListener('click', function () { go(this, 'pdf'); });
+    document.getElementById('rx-xlsx').addEventListener('click', function () { go(this, 'xlsx'); });
+  }
+  function rosterExportPdf_(d) {
+    var J = window.jspdf && window.jspdf.jsPDF;
+    if (!J) throw new Error('PDF library did not load — check your internet connection and try again.');
+    var land = d.nTicks >= 2 || d.head.slice(d.head.length - d.nTicks).some(function (h) { return h.length > 8; });
+    var doc = new J({ unit: 'mm', format: 'a4', orientation: land ? 'landscape' : 'portrait' });
+    var W = land ? 297 : 210, H = land ? 210 : 297, M = 12, usable = W - 2 * M;
+    var fixed = [8, 46, 16, 30, 36, 20].concat(d.head.length - d.nTicks > 6 ? [20] : []);
+    var used = fixed.reduce(function (a, b) { return a + b; }, 0), left = usable - used;
+    var tickW = d.nTicks ? Math.max(14, left / d.nTicks) : 0;
+    if (d.nTicks && tickW * d.nTicks > left) { var k = left / (tickW * d.nTicks + 0.0001); tickW *= Math.max(k, 0.5); }
+    var widths = fixed.concat(d.head.slice(fixed.length).map(function () { return tickW; }));
+    var scale = Math.min(1, usable / widths.reduce(function (a, b) { return a + b; }, 0));
+    widths = widths.map(function (w) { return w * scale; });
+    var rowH = 7.5, y = 0, page = 0;
+    var fit = function (t, w) { t = String(t || ''); if (doc.getTextWidth(t) <= w) return t; while (t && doc.getTextWidth(t + '...') > w) t = t.slice(0, -1); return t + '...'; };
+    var header = function () {
+      page++; y = M;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(fit(d.title, usable), M, y + 5);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90);
+      doc.text(fit([d.company, d.filters, d.rows.length + ' people', 'printed ' + d.today].filter(Boolean).join('  ·  '), usable), M, y + 11);
+      doc.setTextColor(0); y += 16;
+      doc.setFillColor(232, 232, 232); doc.rect(M, y, usable, rowH, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+      var x = M; d.head.forEach(function (h, i) { doc.text(fit(h, widths[i] - 2), x + 1, y + 5); x += widths[i]; });
+      doc.setFont('helvetica', 'normal'); y += rowH;
+    };
+    header();
+    d.rows.forEach(function (r, ri) {
+      if (y + rowH > H - M - 6) { doc.addPage(); header(); }
+      if (ri % 2) { doc.setFillColor(247, 247, 247); doc.rect(M, y, usable, rowH, 'F'); }
+      var x = M;
+      r.forEach(function (c, i) {
+        if (i >= r.length - d.nTicks) { doc.setDrawColor(150); doc.rect(x + 1.5, y + 1.6, 4.3, 4.3); }   // a box to tick, the rest of the cell to write in
+        else doc.text(fit(c, widths[i] - 2), x + 1, y + 5);
+        x += widths[i];
+      });
+      doc.setDrawColor(210); doc.line(M, y + rowH, M + usable, y + rowH);
+      y += rowH;
+    });
+    var pages = doc.getNumberOfPages();
+    for (var p = 1; p <= pages; p++) { doc.setPage(p); doc.setFontSize(8); doc.setTextColor(120); doc.text('Page ' + p + ' of ' + pages, W - M, H - 6, { align: 'right' }); doc.setTextColor(0); }
+    doc.save(d.file + '.pdf');
+  }
+  // A real .xlsx without a library: a zip (stored, no compression) holding the five XML parts Excel needs.
+  function rosterExportXlsx_(d) {
+    var x = function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ''); };
+    var col = function (i) { var s = ''; i++; while (i) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+    var cell = function (v, r, c, st) { return '<c r="' + col(c) + r + '" t="inlineStr"' + (st ? ' s="' + st + '"' : '') + '><is><t xml:space="preserve">' + x(v) + '</t></is></c>'; };
+    var lines = [[d.title], [[d.company, d.filters, d.rows.length + ' people', 'printed ' + d.today].filter(Boolean).join('  ·  ')], []];
+    var sheetRows = [];
+    lines.forEach(function (l, i) { sheetRows.push('<row r="' + (i + 1) + '">' + l.map(function (v, c) { return cell(v, i + 1, c, i === 0 ? 1 : 0); }).join('') + '</row>'); });
+    var hr = lines.length + 1;
+    sheetRows.push('<row r="' + hr + '">' + d.head.map(function (h, c) { return cell(h, hr, c, 2); }).join('') + '</row>');
+    d.rows.forEach(function (r, i) { var rn = hr + 1 + i; sheetRows.push('<row r="' + rn + '" ht="20" customHeight="1">' + r.map(function (v, c) { return cell(v, rn, c, c >= r.length - d.nTicks ? 3 : 0); }).join('') + '</row>'); });
+    var widths = [5, 32, 10, 20, 24, 12].concat(d.head.length - d.nTicks > 6 ? [12] : []).concat(d.head.slice(d.head.length - d.nTicks).map(function (h) { return Math.max(12, h.length + 4); }));
+    var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="' + hr + '" topLeftCell="A' + (hr + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      '<cols>' + widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>' +
+      '<sheetData>' + sheetRows.join('') + '</sheetData>' +
+      '<pageSetup orientation="' + (d.nTicks >= 2 ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/></worksheet>';
+    var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>' +
+      '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8E8E8"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF999999"/></left><right style="thin"><color rgb="FF999999"/></right><top style="thin"><color rgb="FF999999"/></top><bottom style="thin"><color rgb="FF999999"/></bottom><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/></cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    var files = [
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Checklist" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">Checklist!$' + hr + ':$' + hr + '</definedName></definedNames></workbook>'],
+      ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ['xl/styles.xml', styles],
+      ['xl/worksheets/sheet1.xml', sheet]
+    ];
+    var blob = new Blob([zipStored_(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = d.file + '.xlsx';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  // Minimal zip writer (method 0 = stored) for rosterExportXlsx_; file names ASCII, contents UTF-8.
+  function zipStored_(files) {
+    var crcT = zipStored_.t || (zipStored_.t = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })());
+    var crc = function (b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    var enc = new TextEncoder(), parts = [], central = [], off = 0;
+    var u16 = function (v) { return [v & 0xFF, (v >>> 8) & 0xFF]; }, u32 = function (v) { return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; };
+    files.forEach(function (f) {
+      var name = enc.encode(f[0]), data = enc.encode(f[1]), c = crc(data);
+      var common = [].concat(u16(20), u16(0), u16(0), u16(0), u16(0x21), u32(c), u32(data.length), u32(data.length), u16(name.length), u16(0));
+      var local = new Uint8Array([].concat(u32(0x04034b50), common));
+      parts.push(local, name, data);
+      central.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(off))), name);
+      off += local.length + name.length + data.length;
+    });
+    var cdSize = central.reduce(function (a, b) { return a + b.length; }, 0);
+    var end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cdSize), u32(off), u16(0)));
+    return new Blob(parts.concat(central, [end]));
+  }
+
   // §167 Manage roles: rename (everyone holding it follows), add, remove (only when nobody current has it)
   document.getElementById('payroll-roles-btn').addEventListener('click', function () { openRolesModal_(); });
   function openRolesModal_() {
