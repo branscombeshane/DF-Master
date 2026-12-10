@@ -2239,7 +2239,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-10.311-roster-export';
+  var FRONTEND_BUILD = '2026-12-10.312-roster-standing';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -4426,12 +4426,12 @@
 
   function renderPayroll() {
     if (!state.payroll) return;
-    document.getElementById('payroll-roster-sub').textContent = 'Employee details: add, edit or discharge. Who is finalized for the month is under Payroll > Pay status.';
+    document.getElementById('payroll-roster-sub').textContent = 'Everyone employed now, with their normal monthly salary, whatever Payroll month is picked (one-month changes are under Payroll > Pay Adjustments). Add, edit or discharge here; who is finalized for the month is under Payroll > Pay status.';
     renderPayStatus_();   // §160
     // People who start AFTER this pay month are not part of it (a pay month runs 25th to 24th).
     var laterEl = document.getElementById('payroll-startlater-note');
     var later = (state.payroll && state.payroll.startingLater) || [];
-    if (later.length) {
+    if (later.length && !(state.payroll.laterEmployees)) {   // §222 they are on the Roster itself now
       laterEl.textContent = 'Not in ' + monthLabel(state.selectedMonth) + ' payroll — they start later: ' +
         later.map(function (e) { return e.name + ' (' + e.dateEmployed + ', ' + monthLabel(e.startMonth) + ' pay)'; }).join('; ') + '. Switch the Payroll month to see them.';
       laterEl.style.display = '';
@@ -4480,7 +4480,7 @@
     // managed here — separate from the Add/Edit form's own dropdown (see
     // populateEmployeeDepartmentSelect_), which is steered toward the
     // managed (Settings) list instead.
-    var deptNames = Array.from(new Set(state.payroll.employees.map(function (e) { return e.department; }))).sort();
+    var deptNames = Array.from(new Set(state.payroll.employees.concat(state.payroll.laterEmployees || []).map(function (e) { return e.department; }))).sort();   // §222
     var currentFilter = deptFilter.value;
     deptFilter.innerHTML = '<option value="">All departments</option>' +
       deptNames.map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('');
@@ -4679,7 +4679,10 @@
     var roleList = (state.payroll.roles || []).map(function (r) { return r.toLowerCase(); });
     var roleOk = function (e) { return roleList.indexOf(String(e.jobTitle || '').trim().toLowerCase()) !== -1; };
     // §167 how many current people still need a role from the list
-    var noRole = state.payroll.employees.filter(function (e) { return e.active && !roleOk(e); }).length, rw = document.getElementById('payroll-role-warn');
+    // §222 the Roster is everyone employed now, whatever Payroll month is picked: current = not discharged
+    // (incl. people who start in a later pay month), with the standing salary, never this month's override.
+    var pool = state.payroll.employees.concat(state.payroll.laterEmployees || []);
+    var noRole = pool.filter(function (e) { return !e.discharged && !roleOk(e); }).length, rw = document.getElementById('payroll-role-warn');
     rw.style.display = noRole ? '' : 'none';
     rw.innerHTML = noRole ? '<button type="button" id="payroll-role-warn-btn" style="width:100%; text-align:left; padding:10px 12px; border-radius:8px; border:1px solid var(--critical); background:color-mix(in srgb, var(--critical) 8%, transparent); color:var(--critical); font:inherit; font-weight:600; cursor:pointer;">⚠ ' + noRole + ' current employee' + (noRole === 1 ? ' has' : 's have') + ' no role or one that is not on the list. Click to show them, then Edit each and pick a role.</button>' : '';
     if (noRole) document.getElementById('payroll-role-warn-btn').onclick = function () { document.getElementById('payroll-role-filter').value = '__none'; renderPayrollTable(); };
@@ -4696,7 +4699,7 @@
       return a.name < b.name ? -1 : 1;
     }
 
-    var activeRows = state.payroll.employees.filter(function (e) { return e.active && matchesFilters(e); }).sort(byDeptThenName);
+    var activeRows = pool.filter(function (e) { return !e.discharged && matchesFilters(e); }).sort(byDeptThenName);
     // Discharged employees are kept out of the active roster entirely and,
     // when the "Show discharged" checkbox is on, listed in their own table
     // further down the page instead of interleaved row-by-row with active
@@ -4704,7 +4707,7 @@
     // sitting in the middle of the active roster. Most recently discharged
     // first, since that's almost always who you're looking for.
     var dischargedRows = showInactive
-      ? state.payroll.employees.filter(function (e) { return !e.active && matchesFilters(e); }).sort(function (a, b) {
+      ? pool.filter(function (e) { return e.discharged && matchesFilters(e); }).sort(function (a, b) {
           if (a.dateDischarged !== b.dateDischarged) return a.dateDischarged < b.dateDischarged ? 1 : -1;
           return a.name < b.name ? -1 : 1;
         })
@@ -4732,10 +4735,10 @@
     var head = '<thead><tr><th style="text-align:left;">Name</th><th style="text-align:left;">Department</th><th style="text-align:left;">Role</th><th>Emp#</th><th title="Days per week">Days</th>' + salaryHeadCells + '<th style="text-align:left;">Employed</th>' + (anyNotes ? '<th style="text-align:left;">Notes</th>' : '') + '<th></th></tr></thead>';
     var body = '<tbody>' + activeRows.map(function (e) {
       var salaryCells = isHr ? '' :
-        '<td>' + (e.salaryNeeded ? '<button type="button" class="salary-pill" data-setsalary-id="' + esc(e.id) + '" title="No Basic Salary yet — click to set it">Set salary</button>' : money(e.amount)) + '</td>' +
+        '<td>' + (e.salaryNeeded ? '<button type="button" class="salary-pill" data-setsalary-id="' + esc(e.id) + '" title="No Basic Salary yet — click to set it">Set salary</button>' : money(e.defaultAmount !== undefined ? e.defaultAmount : e.amount)) + '</td>' +
         '<td>' + (e.dayRate === null ? '—' : 'R ' + moneyExact(e.dayRate)) + '</td>' +
         '<td>' + (e.hourRate === null ? '—' : 'R ' + moneyExact(e.hourRate)) + '</td>';
-      var leavingChip = e.discharged ? ' <span class="chip" title="Discharged — paid up to this date, then off payroll from the next pay month" style="background:color-mix(in srgb, var(--critical) 14%, transparent); color:var(--critical); font-weight:700;">Discharged ' + esc(e.dateDischarged) + ' — final pay</span>' : '';
+      var leavingChip = e.startsLater ? ' <span class="chip" title="Starts in a later pay month: not on ' + esc(monthLabel(state.selectedMonth)) + ' payroll" style="font-weight:600;">Starts ' + esc(e.dateEmployed) + '</span>' : '';   // §222
       return '<tr>' +
         '<td class="name-cell" style="text-align:left;">' + esc(e.name) + leavingChip + '</td>' +
         '<td style="text-align:left;">' + esc(e.department) + '</td>' +
@@ -4805,7 +4808,7 @@
     var head = ['#', 'Name', 'Emp#', 'Department', 'Role', 'Employed'].concat(withLeft ? ['Left'] : []).concat(ticks);
     var rows = v.active.concat(v.discharged).map(function (e, i) {
       return [String(i + 1), e.name || '', String(e.employeeNumber || ''), e.department || '', roleOf(e), e.dateEmployed || '']
-        .concat(withLeft ? [e.active ? '' : (e.dateDischarged || 'yes')] : []).concat(ticks.map(function () { return ''; }));
+        .concat(withLeft ? [e.discharged ? (e.dateDischarged || 'yes') : ''] : []).concat(ticks.map(function () { return ''; }));
     });
     var sel = function (id) { var el = document.getElementById(id); return el && el.value ? el.options[el.selectedIndex].text : ''; };
     var f = [sel('payroll-dept-filter'), sel('payroll-role-filter')].filter(Boolean);
@@ -4950,7 +4953,7 @@
     var mkRoles = function (main, extra) { return (main || []).map(function (r) { return { name: r, from: r, extra: false }; }).concat((extra || []).map(function (r) { return { name: r, from: r, extra: true }; })); };
     var roles = mkRoles(state.payroll && state.payroll.roles, state.payroll && state.payroll.extraRoles);
     var wasExtra = {}; roles.forEach(function (r) { if (r.extra) wasExtra[r.from] = true; });
-    var peopleOf = function (r) { return state.payroll.employees.filter(function (e) { return e.active && (wasExtra[r] ? (e.extraRoles || []).indexOf(r) !== -1 : String(e.jobTitle || '').trim().toLowerCase() === r.toLowerCase()); }).sort(function (a, b) { return a.department !== b.department ? (a.department < b.department ? -1 : 1) : (a.name < b.name ? -1 : 1); }); };
+    var peopleOf = function (r) { return state.payroll.employees.concat(state.payroll.laterEmployees || []).filter(function (e) { return !e.discharged && (wasExtra[r] ? (e.extraRoles || []).indexOf(r) !== -1 : String(e.jobTitle || '').trim().toLowerCase() === r.toLowerCase()); }).sort(function (a, b) { return a.department !== b.department ? (a.department < b.department ? -1 : 1) : (a.name < b.name ? -1 : 1); }); };
     var count = function (r) { return peopleOf(r).length; };
     var openRole = null;   // §167b the role whose people are listed
     var draw = function () {
@@ -7190,7 +7193,7 @@
     });
   }
   function openSetSalary_(id) {
-    var emp = state.payroll && state.payroll.employees.filter(function (x) { return String(x.id) === String(id); })[0];
+    var emp = state.payroll && state.payroll.employees.concat(state.payroll.laterEmployees || []).filter(function (x) { return String(x.id) === String(id); })[0];
     if (!emp) {
       var later = (state.payroll && state.payroll.startingLater || []).filter(function (x) { return String(x.id) === String(id); })[0];
       window.alert(later ? later.name + ' starts on ' + later.dateEmployed + ' (' + monthLabel(later.startMonth) + ' pay). Switch the Payroll month to ' + monthLabel(later.startMonth) + ' to open them.' : 'Switch the Payroll month to the month they start in to open them.');
@@ -10696,7 +10699,7 @@
   }
 
   function startEditEmployee(id) {
-    var e = state.payroll.employees.filter(function (x) { return String(x.id) === String(id); })[0];
+    var e = state.payroll.employees.concat(state.payroll.laterEmployees || []).filter(function (x) { return String(x.id) === String(id); })[0];
     if (!e) return;
     document.getElementById('payroll-form-title').textContent = 'Edit employee — ' + e.name;
     document.getElementById('payroll-edit-id').value = e.id;
