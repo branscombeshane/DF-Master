@@ -2239,7 +2239,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-10.312-roster-standing';
+  var FRONTEND_BUILD = '2026-12-10.313-bonus-keep-typed';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -3243,14 +3243,16 @@
   }
   // mode: 'open' = first look (Pay = what is already in December pay), 'calc' = Work it out (Pay = worked out),
   // 'retax' = keep the typed amounts and the current mode, only redo the tax figures.
+  // §223 (Shane, 10 Dec 2026): Work it out keeps amounts typed by hand too (it used to wipe them); ↺ on a row
+  // or "Clear typed amounts" puts them back to the worked-out figure.
   function loadBonus_(mode) {
     var p = bonusParams_();
     if (!(Number(p.pct) >= 0) || p.pct === '') { bonusMsg_('Type the bonus percentage first.', false); return Promise.resolve(); }
     if (mode === 'calc') bonusState.recalc = true;
     if (mode === 'open') { bonusState.recalc = false; p.useDraft = '1'; }
     if (bonusState.recalc) p.recalc = '1';
-    if (mode === 'retax' && Object.keys(bonusState.typed).length) p.amounts = JSON.stringify(bonusState.typed);
-    else bonusState.typed = {};
+    if (mode !== 'open' && Object.keys(bonusState.typed).length) p.amounts = JSON.stringify(bonusState.typed);
+    else if (mode === 'open') bonusState.typed = {};
     document.getElementById('bonus-out').innerHTML = '<p class="panel-note">Working it out…</p>';
     return callApi('getBonusCalc', p).then(function (res) {
       if (!res || res.ok === false) { document.getElementById('bonus-out').innerHTML = '<p class="panel-note" style="color:var(--critical);">' + esc((res && res.error) || 'Could not work it out.') + '</p>'; return; }
@@ -3338,12 +3340,14 @@
           '<td>' + (r.eligible ? moneyExact(r.proRata) + (r.months < 12 ? '<div class="hint" style="margin:0;">' + r.months + '/12 of ' + moneyExact(r.full) + '</div>' : '') + (r.pct !== undefined && Number(r.pct) !== Number(res.pct) ? '<div class="hint" style="margin:0;">' + esc(r.pct) + '% for ' + esc(r.department) + '</div>' : '') : '—') + '</td>' +
           '<td>' + (r.absentDays ? r.absentDays + ' day' + (r.absentDays === 1 ? '' : 's') + (r.absentLess ? '<div class="hint" style="margin:0;">− ' + moneyExact(r.absentLess) + '</div>' : '') : '—') + (r.eligible && r.reason ? '<div class="hint" style="margin:0; color:var(--warning); white-space:normal; max-width:160px;">' + esc(r.reason) + '</div>' : '') + '</td>' +
           '<td>' + moneyExact(r.calculated) + '</td>' +
-          '<td><input type="number" min="0" step="0.01" data-bonus-amt="' + esc(r.employeeId) + '" value="' + r.pay.toFixed(2) + '" style="width:92px; text-align:right;' + (typed ? ' outline:2px solid var(--warning);' : '') + '"' + (state.readOnly ? ' disabled' : '') + '>' + tag + other + '</td>' +
+          '<td style="white-space:nowrap;"><input type="number" min="0" step="0.01" data-bonus-amt="' + esc(r.employeeId) + '" value="' + r.pay.toFixed(2) + '" style="width:92px; text-align:right;' + (typed ? ' outline:2px solid var(--warning);' : '') + '"' + (state.readOnly ? ' disabled' : '') + ' title="' + (typed ? 'Typed by hand: kept when you press Work it out' : 'Type an amount to change it') + '">' +
+            (typed && !state.readOnly ? ' <button type="button" class="link-btn" data-bonus-untype="' + esc(r.employeeId) + '" title="Use the worked-out figure (' + esc(moneyExact(r.calculated)) + ') again" style="padding:0 2px;">↺</button>' : '') + tag + other + '</td>' +
           '<td>' + moneyExact(r.paye) + '</td><td><strong>' + moneyExact(r.afterTax) + '</strong></td>' +
           '<td style="text-align:left;"><input type="text" maxlength="120" data-bonus-note="' + esc(r.employeeId) + '" value="' + esc(bonusState.notes[r.employeeId] || '') + '" placeholder="optional" style="width:110px;"' + (state.readOnly ? ' disabled' : '') + '></td></tr>';
       }).join('') + '</tbody></table></div>';
     h += '<div class="toolbar" style="margin:10px 0 0; gap:8px; flex-wrap:wrap;">' +
       '<button type="button" class="btn secondary" id="bonus-retax-btn">Update tax for typed amounts</button>' +
+      (Object.keys(bonusState.typed).length && !state.readOnly ? '<button type="button" class="btn secondary" id="bonus-untype-all">Clear ' + Object.keys(bonusState.typed).length + ' typed amount' + (Object.keys(bonusState.typed).length === 1 ? '' : 's') + '</button>' : '') +
       (state.readOnly ? '' : '<button type="button" class="btn secondary" id="bonus-draft-btn">Save progress</button>') +
       (state.readOnly ? '' : '<button type="button" class="btn" id="bonus-apply-btn">Add to December ' + esc(res.year) + ' pay</button>') +
       '<span class="hint" style="margin:0; align-self:center;">Adds or replaces one Bonus line per person in Pay Adjustments for ' + esc(monthLabel(res.month)) + '. R0 removes it. Run payroll for December afterwards.</span></div>';
@@ -3359,6 +3363,15 @@
     });
     Array.prototype.forEach.call(out.querySelectorAll('[data-bonus-note]'), function (inp) { inp.addEventListener('input', function () { bonusState.notes[inp.getAttribute('data-bonus-note')] = inp.value; }); });
     document.getElementById('bonus-retax-btn').addEventListener('click', function () { loadBonus_('retax'); });
+    // §223 back to the worked-out figure (one person, or everyone typed); the tax is worked out again
+    Array.prototype.forEach.call(out.querySelectorAll('[data-bonus-untype]'), function (b) {
+      b.addEventListener('click', function () { b.disabled = true; b.textContent = '…'; delete bonusState.typed[b.getAttribute('data-bonus-untype')]; loadBonus_('retax'); });
+    });
+    var ua = document.getElementById('bonus-untype-all');
+    if (ua) ua.addEventListener('click', function () {
+      if (!confirm('Put all ' + Object.keys(bonusState.typed).length + ' typed amounts back to the worked-out figures?')) return;
+      bonusState.typed = {}; loadBonus_('retax');
+    });
     var db = document.getElementById('bonus-draft-btn');
     if (db) db.addEventListener('click', function () { bonusSaveDraft_(db, false); });
     var dd = document.getElementById('bonus-draft-discard');
@@ -3376,7 +3389,7 @@
       ap.disabled = true; ap.textContent = 'Adding…';
       callApiWithOwnerUnlock('applyBonus', p).then(function (r2) {
         if (!r2 || r2.ok === false) { bonusMsg_((r2 && r2.error) || 'Could not add the bonus.', false); ap.disabled = false; ap.textContent = 'Add to December ' + res.year + ' pay'; return; }
-        bonusState.res = r2; bonusState.typed = {}; bonusState.tile = 'all'; bonusState.recalc = false;
+        bonusState.res = r2; bonusState.tile = 'all'; bonusState.recalc = false;   // §223 typed amounts stay typed
         bonusMsg_('Saved: bonus in ' + monthLabel(r2.month) + ' pay for ' + r2.totals.appliedPeople + ' people' + (r2.rerunNeeded ? '. Re-run payroll for December.' : '.'), true);
         renderBonus_();
       });
