@@ -2239,7 +2239,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-10.313-bonus-keep-typed';
+  var FRONTEND_BUILD = '2026-12-11.314-bonus-save-tax';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -3276,7 +3276,12 @@
       btn.disabled = false; btn.textContent = label;
       if (!r || r.ok === false) { bonusMsg_((r && r.error) || 'Could not save.', false); return; }
       bonusState.res.draft = r.draft || null;
-      bonusMsg_(clear ? 'Saved progress discarded.' : 'Progress saved. Nothing is in December pay until you press Add to December pay.', true);
+      var saidMsg = clear ? 'Saved progress discarded.' : 'Progress saved. Nothing is in December pay until you press Add to December pay.';
+      // §224 (Shane, 11 Dec 2026): Save progress also updates PAYE / They get for the typed amounts (was only "Update tax")
+      if (!clear && Object.keys(bonusState.typed).length && !bonusParamsChanged_()) {
+        return loadBonus_('retax').then(function () { bonusMsg_(saidMsg + ' Tax updated for the typed amounts.', true); });
+      }
+      bonusMsg_(saidMsg + (!clear && bonusParamsChanged_() ? ' The % changed: press Work it out to update the figures.' : ''), true);
       renderBonus_();
     }).catch(function () { btn.disabled = false; btn.textContent = label; bonusMsg_('Network error: not saved.', false); });
   }
@@ -3348,7 +3353,7 @@
     h += '<div class="toolbar" style="margin:10px 0 0; gap:8px; flex-wrap:wrap;">' +
       '<button type="button" class="btn secondary" id="bonus-retax-btn">Update tax for typed amounts</button>' +
       (Object.keys(bonusState.typed).length && !state.readOnly ? '<button type="button" class="btn secondary" id="bonus-untype-all">Clear ' + Object.keys(bonusState.typed).length + ' typed amount' + (Object.keys(bonusState.typed).length === 1 ? '' : 's') + '</button>' : '') +
-      (state.readOnly ? '' : '<button type="button" class="btn secondary" id="bonus-draft-btn">Save progress</button>') +
+      (state.readOnly ? '' : '<button type="button" class="btn secondary" id="bonus-draft-btn" title="Keeps your typed amounts and notes, and updates PAYE / They get for them">Save progress</button>') +
       (state.readOnly ? '' : '<button type="button" class="btn" id="bonus-apply-btn">Add to December ' + esc(res.year) + ' pay</button>') +
       '<span class="hint" style="margin:0; align-self:center;">Adds or replaces one Bonus line per person in Pay Adjustments for ' + esc(monthLabel(res.month)) + '. R0 removes it. Run payroll for December afterwards.</span></div>';
     out.innerHTML = h;
