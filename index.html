@@ -2239,7 +2239,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-11.314-bonus-save-tax';
+  var FRONTEND_BUILD = '2026-12-11.315-disc-chair-sister';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales' };
@@ -7787,9 +7787,16 @@
       if (after) after(res);
     }).catch(function () { if (btn) { btn.disabled = false; btn.textContent = label; } flashStatus(document.getElementById('disc-p-status'), 'Network error', 'save-status err', 6000); });
   }
+  // §225: chair / appeal decider: this company's managers, then the sister company's (Daily Fruit <-> Blendid) as "Name (Blendid)"
+  function discChairOpts_(d) {
+    var own = d.managers, other = (d.chairs || []).filter(function (m) { return own.indexOf(m) === -1; });
+    var o = function (m) { return '<option>' + esc(m) + '</option>'; };
+    return '<option value="">— choose —</option>' + own.map(o).join('') + (other.length ? '<optgroup label="Other company">' + other.map(o).join('') + '</optgroup>' : '');
+  }
   // the step form: absences (offence fixed, dates = the occasions) or any other case (offence, incident date, details)
   function discStepFormHtml_(d, opt) {
     var mgrOpts = '<option value="">— choose —</option>' + d.managers.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('');
+    var chairOpts = discChairOpts_(d);   // §225: also the sister company's Management / Directors
     var offSel = opt.absence ? '' : '<div class="field" style="grid-column:1/-1;"><label>Offence (from the disciplinary code)</label><select id="disc-off"><option value="">— choose —</option>' + Object.keys(d.categories).map(function (c) {
       return '<optgroup label="' + esc(d.categories[c]) + '">' + d.offences.filter(function (o) { return o.cat === c; }).map(function (o) { return '<option value="' + o.code + '"' + (opt.offence === o.code ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') + '</optgroup>';
     }).join('') + '</select><div class="hint" id="disc-off-rule" style="font-size:12px;"></div></div>' +
@@ -7810,7 +7817,7 @@
       '<div class="field" data-disc-f="susp"><label>Suspended until (optional; usually the hearing)</label><input type="date" id="disc-susp-to"></div>' +
       '<div class="field" data-disc-f="hearing"><label id="disc-at-label">Hearing date and time (at least 48 h after the notice)</label><input type="datetime-local" id="disc-at"></div>' +
       '<div class="field" data-disc-f="hearing"><label>Venue</label><input type="text" id="disc-venue" maxlength="120" placeholder="e.g. Boardroom, Veg factory"></div>' +
-      '<div class="field" data-disc-f="hearing"><label>Chairperson (a manager not involved)</label><select id="disc-chair">' + mgrOpts + '</select></div>' +
+      '<div class="field" data-disc-f="hearing"><label>Chairperson (a manager not involved)</label><select id="disc-chair">' + chairOpts + '</select></div>' +
       '<div class="field" data-disc-f="hearing" style="grid-column:1/-1;"><label id="disc-charge-label">Charge(s) on the charge sheet (one per line; filled in from the offence, change as needed)</label><textarea id="disc-charge" rows="3" maxlength="2000" style="width:100%;"></textarea></div>' +
       '<div class="field" data-disc-f="pip" style="grid-column:1/-1;"><label>Help, training and guidance the company will give</label><textarea id="disc-support" rows="2" maxlength="1200" style="width:100%;"></textarea></div>' +
       '<div class="field" data-disc-f="pip"><label>Review date</label><input type="date" id="disc-review"></div>' +
@@ -7920,7 +7927,6 @@
   function openDiscPerson_(id, o2) {
     var d = discState.data, x = d.people.filter(function (p) { return p.employeeId === id; })[0]; if (!x) return;
     o2 = o2 || {};
-    var mgrOpts = function () { return '<option value="">— choose —</option>' + d.managers.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join(''); };
     var h = '<div class="toolbar" style="margin:0 0 6px;"><span class="save-status" id="disc-p-status"></span>' + (x.dismissed ? '' : '<button class="btn secondary small" type="button" id="disc-p-new" style="margin-left:auto;">+ New case for ' + esc(x.name.split(' ')[0]) + '</button>') + '</div>';
     // to do
     var todo = (x.todo || []);
@@ -8042,7 +8048,7 @@
       box.innerHTML = '<div class="wa-box" style="margin-top:14px;"><strong>Lodge an appeal</strong> against: ' + esc(r.label) + ' (case ' + esc(r.caseNo) + '). The employee should appeal in writing (Notice of appeal) within ' + d.appealDays + ' working days. It is decided by a manager who was not involved, ideally more senior.</div>' +
         '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:8px;">' +
         '<div class="field"><label>Lodged on</label><input type="date" id="disc-apl-date" value="' + esc(d.today) + '" max="' + esc(d.today) + '"></div>' +
-        '<div class="field"><label>Decided by</label><select id="disc-apl-chair">' + mgrOpts() + '</select></div>' +
+        '<div class="field"><label>Decided by</label><select id="disc-apl-chair">' + discChairOpts_(d) + '</select></div>' +
         '<div class="field"><label>Appeal meeting (optional)</label><input type="datetime-local" id="disc-apl-at"></div>' +
         '<div class="field" style="grid-column:1/-1;"><label>Employee\'s grounds of appeal</label><textarea id="disc-apl-grounds" rows="3" maxlength="1200" style="width:100%;"></textarea></div>' +
         '<div class="field" style="grid-column:1/-1;"><label>Reason (if lodged late)</label><input type="text" id="disc-apl-reason" maxlength="300"></div>' +
