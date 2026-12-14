@@ -2247,7 +2247,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-14.317-dash-by-company';
+  var FRONTEND_BUILD = '2026-12-14.318-bonus-cpu';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -2492,14 +2492,23 @@
     var body = { screen: true }, params = new URLSearchParams(rest.replace(/^\?/, ''));
     params.forEach(function (v, k) { if (k !== '_' && !(k in body)) body[k] = v; });
     return fetch(WEB_APP_URL, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json(); });
+      .then(function (r) {
+        if (r.ok) return r.json();
+        // §228 (14 Dec 2026, "Stuck on adding..."): Supabase answers 546 when it stops a request (CPU / memory limit) and
+        // 5xx when the function fails. That reply is not one of ours, so turn it into an ordinary { ok:false } answer
+        // every screen already shows, instead of a reply with no ok flag that left buttons on "Adding…".
+        return r.text().then(function (t) {
+          var j = null; try { j = JSON.parse(t); } catch (e) { /* not JSON */ }
+          if (j && j.ok === false && j.error) return j;
+          return { ok: false, httpStatus: r.status, error: 'The server stopped before it finished (error ' + r.status + '). Nothing may have been saved: check, then try again. If it keeps happening, let Shane know.' };
+        });
+      });
   }
   // §127 reads only (never saves): no answer at all (Google turned the request away / the connection dropped) -> one
   // more try 2 s later, with a fresh cache-buster. A save is never retried: it may have gone through.
   function apiFetchReadJson_(url) {
-    return apiFetchJson_(url).catch(function (err) {
-      return new Promise(function (res) { setTimeout(res, 2000); }).then(function () { return apiFetchJson_(url.replace(/&_=\d+$/, '') + '&_=' + Date.now()); });
-    });
+    var again = function () { return new Promise(function (res) { setTimeout(res, 2000); }).then(function () { return apiFetchJson_(url.replace(/&_=\d+$/, '') + '&_=' + Date.now()); }); };
+    return apiFetchJson_(url).then(function (res) { return res && res.httpStatus >= 500 ? again() : res; }, again);   // §228 a read stopped by the server: once more
   }
   function apiSend_(action, params, url) {
     if (!apiBatchable_(action)) {
@@ -3405,7 +3414,7 @@
         bonusState.res = r2; bonusState.tile = 'all'; bonusState.recalc = false;   // §223 typed amounts stay typed
         bonusMsg_('Saved: bonus in ' + monthLabel(r2.month) + ' pay for ' + r2.totals.appliedPeople + ' people' + (r2.rerunNeeded ? '. Re-run payroll for December.' : '.'), true);
         renderBonus_();
-      });
+      }).catch(function () { ap.disabled = false; ap.textContent = 'Add to December ' + res.year + ' pay'; bonusMsg_('No answer from the server. Check whether the bonus is in December pay (Pay Adjustments) before trying again.', false); });
     });
   }
   (function () {
