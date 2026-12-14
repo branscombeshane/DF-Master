@@ -645,7 +645,15 @@
   .chip { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--gridline); color: var(--text-secondary); white-space: nowrap; }
 
   .dept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  #payroll-dept-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); align-items: start; }
+  #payroll-dept-grid .dept-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-items: start; }
+  /* §227 one block per company that pays the departments */
+  .pd-co { margin-bottom: 14px; }
+  .pd-co-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 18px; width: 100%; text-align: left; background: var(--surface-1); border: 1px solid var(--border); border-left: 4px solid var(--brand); border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; cursor: pointer; font: inherit; color: inherit; }
+  .pd-co-head:hover, .pd-co-head:focus-visible { box-shadow: 0 2px 10px rgba(0,0,0,0.12); outline: none; }
+  .pd-co-head .pd-co-name { font-size: 15px; font-weight: 700; flex: 1 1 200px; }
+  .pd-co-head .pd-co-fig { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+  .pd-co-head .pd-co-fig strong { font-size: 16px; color: var(--text-primary, inherit); font-variant-numeric: tabular-nums; }
+  .pd-co.none .pd-co-head { border-left-color: var(--warning); }
   .dept-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
   .dept-card .dept-name { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
   .dept-card .dept-row { font-size: 12px; color: var(--text-secondary); display: flex; justify-content: space-between; }
@@ -1319,8 +1327,8 @@
         <div class="kpi-grid" id="payroll-kpi-grid"></div>
 
         <div class="panel">
-          <h2>Departments</h2>
-          <div class="dept-grid" id="payroll-dept-grid"></div>
+          <h2>Departments by company</h2>
+          <div id="payroll-dept-grid"></div>
         </div>
       </div>
 
@@ -2239,7 +2247,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-11.316-bonus-staff';
+  var FRONTEND_BUILD = '2026-12-14.317-dash-by-company';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -4442,6 +4450,33 @@
   document.getElementById('dept-cmp-close').addEventListener('click', function () { document.getElementById('dept-cmp-modal').classList.remove('active'); });
   document.getElementById('dept-cmp-modal').addEventListener('click', function (e) { if (e.target === this) this.classList.remove('active'); });
 
+  // §227 departments -> one block per paying company (biggest payroll first; "not linked" last)
+  function payrollDeptCompanies_(depts) {
+    var by = {}, list = [], all = 0;
+    (depts || []).forEach(function (d) {
+      var k = d.companyId || '';
+      if (!by[k]) { by[k] = { id: k, name: k ? (d.company || 'Company') : 'Not linked to a company (Settings > Departments)', count: 0, total: 0, departments: [] }; list.push(by[k]); }
+      by[k].count += d.count; by[k].total += d.total; by[k].departments.push(d); all += d.total;
+    });
+    list.forEach(function (c) { c.total = Math.round(c.total * 100) / 100; c.share = all > 0 ? Math.round(c.total / all * 1000) / 10 : 0; c.departments.sort(function (a, b) { return b.total - a.total; }); });
+    return list.sort(function (a, b) { return (a.id ? 0 : 1) - (b.id ? 0 : 1) || b.total - a.total; });
+  }
+  // click a company's heading: its departments with headcount, payroll and share; a department opens its comparison
+  function openPayrollCompany_(cb) {
+    document.getElementById('casual-weeks-title').textContent = cb.name + ' — ' + monthLabel(state.selectedMonth) + ' payroll';
+    document.getElementById('casual-weeks-sub').textContent = cb.count + ' people, ' + money(cb.total) + ' basic salaries (' + cb.share + '% of the total). Click a department to compare it with earlier months.';
+    var rows = cb.departments.map(function (d) {
+      return '<tr data-pdco-dept="' + esc(d.department) + '" style="cursor:pointer;"><td style="text-align:left;">' + esc(d.department) + '</td><td>' + d.count + '</td><td>' + money(d.total) + '</td><td>' + (cb.total > 0 ? Math.round(d.total / cb.total * 1000) / 10 : 0) + '%</td></tr>';
+    }).join('');
+    var body = document.getElementById('casual-weeks-body');
+    body.innerHTML = '<table class="data-table"><thead><tr><th style="text-align:left;">Department</th><th>Headcount</th><th>Payroll</th><th>Share</th></tr></thead><tbody>' + rows +
+      '<tr style="font-weight:700;"><td style="text-align:left;">Total</td><td>' + cb.count + '</td><td>' + money(cb.total) + '</td><td>100%</td></tr></tbody></table>' +
+      (cb.id ? '' : '<p class="hint" style="margin-top:8px;">These departments have no company set in Settings &gt; Departments, so it is not known which company pays them.</p>');
+    body.querySelectorAll('[data-pdco-dept]').forEach(function (tr) {
+      tr.addEventListener('click', function () { document.getElementById('casual-weeks-modal').classList.remove('active'); openDeptCompareModal_(tr.getAttribute('data-pdco-dept')); });
+    });
+    document.getElementById('casual-weeks-modal').classList.add('active');
+  }
   function renderPayroll() {
     if (!state.payroll) return;
     document.getElementById('payroll-roster-sub').textContent = 'Everyone employed now, with their normal monthly salary, whatever Payroll month is picked (one-month changes are under Payroll > Pay Adjustments). Add, edit or discharge here; who is finalized for the month is under Payroll > Pay status.';
@@ -4474,7 +4509,24 @@
 
       var deptGrid = document.getElementById('payroll-dept-grid');
       deptGrid.innerHTML = '';
-      state.payroll.departments.slice().sort(function (a, b) { return b.total - a.total; }).forEach(function (d) {
+      // §227 (Shane, 14 Dec 2026): departments grouped under the company that pays them, each with its payroll total
+      var coBlocks = payrollDeptCompanies_(state.payroll.departments);
+      coBlocks.forEach(function (cb) {
+        var wrap = document.createElement('div'); wrap.className = 'pd-co' + (cb.id ? '' : ' none');
+        var head = document.createElement('button'); head.type = 'button'; head.className = 'pd-co-head';
+        head.title = 'Click for ' + cb.name + '\'s departments';
+        head.innerHTML = '<span class="pd-co-name">' + esc(cb.name) + '</span>' +
+          '<span class="pd-co-fig">Headcount <strong>' + cb.count + '</strong></span>' +
+          '<span class="pd-co-fig">Payroll <strong>' + money(cb.total) + '</strong></span>' +
+          '<span class="pd-co-fig">' + cb.share + '% of the total</span>';
+        head.addEventListener('click', function () { openPayrollCompany_(cb); });
+        wrap.appendChild(head);
+        var grid = document.createElement('div'); grid.className = 'dept-grid';
+        wrap.appendChild(grid); deptGrid.appendChild(wrap);
+        cb.departments.forEach(function (d) { addDeptCard_(grid, d); });
+      });
+    }
+    function addDeptCard_(deptGrid, d) {
         var card = document.createElement('div');
         card.className = 'dept-card payroll-dept';
         card.setAttribute('role', 'button'); card.tabIndex = 0;
@@ -4489,7 +4541,6 @@
         card.addEventListener('click', function () { openDeptCompareModal_(d.department); });
         card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDeptCompareModal_(d.department); } });
         deptGrid.appendChild(card);
-      });
     }
 
     var deptFilter = document.getElementById('payroll-dept-filter');
