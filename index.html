@@ -2247,7 +2247,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-14.318-bonus-cpu';
+  var FRONTEND_BUILD = '2026-12-15.319-bonus-dept-r0';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -3322,7 +3322,8 @@
       applied: Math.round(rows.reduce(function (t, r) { return t + (r.applied || 0); }, 0) * 100) / 100, appliedPeople: rows.filter(function (r) { return r.applied !== null; }).length } : res.totals;
     var tile = bonusState.tile;
     var notElig = rows.filter(function (r) { return !r.eligible; });
-    var differs = rows.filter(function (r) { return r.applied !== null ? Math.abs(r.applied - r.pay) > 0.004 : r.pay > 0; });
+    var differsFn = function (r) { return r.applied !== null ? Math.abs(r.applied - r.pay) > 0.004 : r.pay > 0; };
+    var differs = rows.filter(differsFn), allDiffer = allRows.filter(differsFn).length;   // §229
     var absentRows = rows.filter(function (r) { return r.absentLess > 0; });
     var defs = [
       ['eligible', 'Eligible', T.eligible + ' of ' + T.people, '6+ months by 31 Dec ' + res.year, 'var(--good)'],
@@ -3342,11 +3343,11 @@
       return '<button type="button" class="kpi-card" data-bonus-tile="' + t[0] + '" style="--dot:' + t[4] + ';' + (tile === t[0] ? 'outline:2px solid var(--brand);' : '') + '"><div class="label">' + t[1] + '</div><div class="big">' + t[2] + '</div><div class="cap">' + t[3] + '</div></button>';
     }).join('') + '</div>';
     var dpk = Object.keys(res.deptPct || {}).sort();
-    h += '<p class="panel-note" style="margin:0 0 8px;">' + esc(res.pct) + '% of a month’s basic' + (dpk.length ? ' (' + dpk.map(function (d) { return esc(d) + ' ' + esc(res.deptPct[d]) + '%'; }).join(', ') + ')' : '') + (Number(res.absentFactor) ? ', ' + esc(res.absentFactor) + ' day' + (Number(res.absentFactor) === 1 ? '' : 's') + ' of bonus off per absent day' : ', absent days not taken off') + '. Showing ' + shown.length + ' of ' + rows.length + (filtered ? ' (filtered: tiles count only ' + esc(fDept || 'the search') + (fDept && fQ ? ' + search' : '') + '; Save progress and Add to December pay still cover everyone)' : '') + '' + (tile === 'all' ? (notElig.length ? ' · not eligible greyed out' : '') : ' · <a href="#" data-bonus-tile-link="all">show everyone</a>') + '</p>';
+    h += '<p class="panel-note" style="margin:0 0 8px;">' + esc(res.pct) + '% of a month’s basic' + (dpk.length ? ' (' + dpk.map(function (d) { return esc(d) + ' ' + esc(res.deptPct[d]) + '%'; }).join(', ') + ')' : '') + (Number(res.absentFactor) ? ', ' + esc(res.absentFactor) + ' day' + (Number(res.absentFactor) === 1 ? '' : 's') + ' of bonus off per absent day' : ', absent days not taken off') + '. Showing ' + shown.length + ' of ' + rows.length + (filtered ? ' (filtered: tiles count only ' + esc(fDept || 'the search') + (fDept && fQ ? ' + search' : '') + '; Add to December pay adds only the people shown, Save progress keeps everyone\'s typed amounts)' : '') + '' + (tile === 'all' ? (notElig.length ? ' · not eligible greyed out' : '') : ' · <a href="#" data-bonus-tile-link="all">show everyone</a>') + '</p>';
     if (res.draft) {   // §203
       var dm = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(res.draft.savedAt || ''), when = dm ? Number(dm[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(dm[2]) - 1] + ' ' + dm[4] : esc(res.draft.savedAt || '');
       h += '<p id="bonus-draft-line" style="margin:0 0 8px; font-size:12.5px; padding:6px 10px; border-radius:8px; background:color-mix(in srgb, var(--warning) 16%, transparent);">Progress saved ' + when + ' by ' + esc(res.draft.savedBy) +
-        ' (' + Object.keys(res.draft.amounts || {}).length + ' amount' + (Object.keys(res.draft.amounts || {}).length === 1 ? '' : 's') + ' typed). Not in December pay yet.' + (state.readOnly ? '' : ' · <a href="#" id="bonus-draft-discard">Discard</a>') + '</p>';
+        ' (' + Object.keys(res.draft.amounts || {}).length + ' amount' + (Object.keys(res.draft.amounts || {}).length === 1 ? '' : 's') + ' typed).' + (allDiffer ? ' ' + allDiffer + ' ' + (allDiffer === 1 ? 'person is' : 'people are') + ' not in December pay as shown yet.' : ' December pay matches.') + (state.readOnly ? '' : ' · <a href="#" id="bonus-draft-discard">Discard</a>') + '</p>';
     }
     h += '<div style="overflow-x:auto;"><table class="data-table" id="bonus-table"><thead><tr><th style="text-align:left;">Employee</th><th style="text-align:left;">Started</th><th>Months</th><th>Basic</th><th>Bonus for the year</th><th>Absent</th><th>Worked out</th><th>Pay</th><th>PAYE</th><th>They get</th><th style="text-align:left;">Note</th></tr></thead><tbody>' +
       shown.map(function (r) {
@@ -3400,14 +3401,16 @@
     if (dd) dd.addEventListener('click', function (ev) { ev.preventDefault(); if (confirm('Discard the saved progress? What is already in December pay stays.')) bonusSaveDraft_(dd, true); });
     var ap = document.getElementById('bonus-apply-btn');
     if (ap) ap.addEventListener('click', function () {
-      // Everyone with an amount, plus anyone already in December pay (so R0 removes them)
-      // §204: always everyone, whatever department / name filter is on
+      // Everyone with an amount, plus anyone already in December pay (so R0 removes them).
+      // §229 (Shane, 15 Dec 2026): with a department / name filter on, only the people that filter shows (was everyone, §204).
       if (bonusParamsChanged_()) { bonusMsg_('The % changed since the table was worked out: press Work it out first, then check the amounts.', false); return; }
-      var list = allRows.filter(function (r) { return r.pay > 0 || r.applied !== null; }).map(function (r) { return { employeeId: r.employeeId, amount: r.pay, note: bonusState.notes[r.employeeId] || '' }; });
-      if (!list.length) { bonusMsg_('Nobody has a bonus to add.', false); return; }
+      var list = (filtered ? rows : allRows).filter(function (r) { return r.pay > 0 || r.applied !== null; }).map(function (r) { return { employeeId: r.employeeId, amount: r.pay, note: bonusState.notes[r.employeeId] || '' }; });
+      if (!list.length) { bonusMsg_('Nobody ' + (filtered ? 'shown ' : '') + 'has a bonus to add.', false); return; }
       var total = list.reduce(function (t, x) { return t + x.amount; }, 0);
-      if (!confirm('Add the bonus for ' + list.filter(function (x) { return x.amount > 0; }).length + ' people (' + money(total) + ') to ' + monthLabel(res.month) + ' pay?' + (filtered ? '\n\nThis is everyone in the company, not only the department / name you filtered on.' : '') + '\n\nEarlier bonus lines from this calculator for ' + res.year + ' are replaced.')) return;
+      if (!confirm('Add the bonus for ' + list.filter(function (x) { return x.amount > 0; }).length + ' people (' + money(total) + ') to ' + monthLabel(res.month) + ' pay?' + (filtered ? '\n\nOnly the people shown (' + (fDept || 'the search') + '). Nobody else\'s December pay is touched.' : '') + '\n\nTheir earlier bonus lines from this calculator for ' + res.year + ' are replaced.')) return;
       var p = bonusParams_(); p.rows = JSON.stringify(list);
+      p.amounts = JSON.stringify(bonusState.typed); p.notes = JSON.stringify(bonusState.notes);   // §229 R0 typed by hand stays R0
+      if (filtered) p.partial = '1';
       ap.disabled = true; ap.textContent = 'Adding…';
       callApiWithOwnerUnlock('applyBonus', p).then(function (r2) {
         if (!r2 || r2.ok === false) { bonusMsg_((r2 && r2.error) || 'Could not add the bonus.', false); ap.disabled = false; ap.textContent = 'Add to December ' + res.year + ' pay'; return; }
@@ -4460,26 +4463,40 @@
   document.getElementById('dept-cmp-modal').addEventListener('click', function (e) { if (e.target === this) this.classList.remove('active'); });
 
   // §227 departments -> one block per paying company (biggest payroll first; "not linked" last)
+  // §229 (Shane, 15 Dec 2026: "Payroll total not correct" - it was basic only, December's bonus left out): what the
+  // department costs this month = basic + bonus, overtime, commission, allowances, other - absent - late in. Staff
+  // deductions and advance repayments come off the person's own net pay, so they do not lower the company's cost.
+  function deptMonthPay_(d) {
+    var adj = d.adjustments || {}, extra = 0, less = 0;
+    DEPT_MEASURES.forEach(function (x) {
+      if (x[0] === 'total' || x[0] === 'deductions' || x[0] === 'advanceRepayment' || !adj[x[0]]) return;
+      if (x[2] > 0) extra += Number(adj[x[0]]) || 0; else less += Number(adj[x[0]]) || 0;
+    });
+    var r2 = function (v) { return Math.round(v * 100) / 100; };
+    return { basic: r2(d.total), extra: r2(extra), less: r2(less), pay: r2(d.total + extra - less) };
+  }
   function payrollDeptCompanies_(depts) {
     var by = {}, list = [], all = 0;
     (depts || []).forEach(function (d) {
-      var k = d.companyId || '';
-      if (!by[k]) { by[k] = { id: k, name: k ? (d.company || 'Company') : 'Not linked to a company (Settings > Departments)', count: 0, total: 0, departments: [] }; list.push(by[k]); }
-      by[k].count += d.count; by[k].total += d.total; by[k].departments.push(d); all += d.total;
+      var k = d.companyId || '', m = deptMonthPay_(d);
+      if (!by[k]) { by[k] = { id: k, name: k ? (d.company || 'Company') : 'Not linked to a company (Settings > Departments)', count: 0, basic: 0, extra: 0, less: 0, total: 0, departments: [] }; list.push(by[k]); }
+      by[k].count += d.count; by[k].basic += m.basic; by[k].extra += m.extra; by[k].less += m.less; by[k].total += m.pay; by[k].departments.push(d); all += m.pay;
     });
-    list.forEach(function (c) { c.total = Math.round(c.total * 100) / 100; c.share = all > 0 ? Math.round(c.total / all * 1000) / 10 : 0; c.departments.sort(function (a, b) { return b.total - a.total; }); });
+    var r2 = function (v) { return Math.round(v * 100) / 100; };
+    list.forEach(function (c) { c.basic = r2(c.basic); c.extra = r2(c.extra); c.less = r2(c.less); c.total = r2(c.total); c.share = all > 0 ? Math.round(c.total / all * 1000) / 10 : 0; c.departments.sort(function (a, b) { return deptMonthPay_(b).pay - deptMonthPay_(a).pay; }); });
     return list.sort(function (a, b) { return (a.id ? 0 : 1) - (b.id ? 0 : 1) || b.total - a.total; });
   }
   // click a company's heading: its departments with headcount, payroll and share; a department opens its comparison
   function openPayrollCompany_(cb) {
     document.getElementById('casual-weeks-title').textContent = cb.name + ' — ' + monthLabel(state.selectedMonth) + ' payroll';
-    document.getElementById('casual-weeks-sub').textContent = cb.count + ' people, ' + money(cb.total) + ' basic salaries (' + cb.share + '% of the total). Click a department to compare it with earlier months.';
+    document.getElementById('casual-weeks-sub').textContent = cb.count + ' people, payroll ' + money(cb.total) + ' this month (' + cb.share + '% of the total): basic ' + money(cb.basic) + (cb.extra ? ' + bonus, overtime, allowances etc. ' + money(cb.extra) : '') + (cb.less ? ' − absent / late in ' + money(cb.less) : '') + '. Staff deductions and advance repayments come off their own pay and are not taken off. Click a department to compare it with earlier months.';
     var rows = cb.departments.map(function (d) {
-      return '<tr data-pdco-dept="' + esc(d.department) + '" style="cursor:pointer;"><td style="text-align:left;">' + esc(d.department) + '</td><td>' + d.count + '</td><td>' + money(d.total) + '</td><td>' + (cb.total > 0 ? Math.round(d.total / cb.total * 1000) / 10 : 0) + '%</td></tr>';
+      var m = deptMonthPay_(d);
+      return '<tr data-pdco-dept="' + esc(d.department) + '" style="cursor:pointer;"><td style="text-align:left;">' + esc(d.department) + '</td><td>' + d.count + '</td><td>' + money(m.basic) + '</td><td>' + (m.extra ? money(m.extra) : '—') + '</td><td>' + (m.less ? '−' + money(m.less) : '—') + '</td><td><strong>' + money(m.pay) + '</strong></td><td>' + (cb.total > 0 ? Math.round(m.pay / cb.total * 1000) / 10 : 0) + '%</td></tr>';
     }).join('');
     var body = document.getElementById('casual-weeks-body');
-    body.innerHTML = '<table class="data-table"><thead><tr><th style="text-align:left;">Department</th><th>Headcount</th><th>Payroll</th><th>Share</th></tr></thead><tbody>' + rows +
-      '<tr style="font-weight:700;"><td style="text-align:left;">Total</td><td>' + cb.count + '</td><td>' + money(cb.total) + '</td><td>100%</td></tr></tbody></table>' +
+    body.innerHTML = '<table class="data-table"><thead><tr><th style="text-align:left;">Department</th><th>Headcount</th><th>Basic</th><th>Bonus, overtime etc.</th><th>Absent / late in</th><th>Payroll</th><th>Share</th></tr></thead><tbody>' + rows +
+      '<tr style="font-weight:700;"><td style="text-align:left;">Total</td><td>' + cb.count + '</td><td>' + money(cb.basic) + '</td><td>' + (cb.extra ? money(cb.extra) : '—') + '</td><td>' + (cb.less ? '−' + money(cb.less) : '—') + '</td><td>' + money(cb.total) + '</td><td>100%</td></tr></tbody></table>' +
       (cb.id ? '' : '<p class="hint" style="margin-top:8px;">These departments have no company set in Settings &gt; Departments, so it is not known which company pays them.</p>');
     body.querySelectorAll('[data-pdco-dept]').forEach(function (tr) {
       tr.addEventListener('click', function () { document.getElementById('casual-weeks-modal').classList.remove('active'); openDeptCompareModal_(tr.getAttribute('data-pdco-dept')); });
@@ -4527,6 +4544,7 @@
         head.innerHTML = '<span class="pd-co-name">' + esc(cb.name) + '</span>' +
           '<span class="pd-co-fig">Headcount <strong>' + cb.count + '</strong></span>' +
           '<span class="pd-co-fig">Payroll <strong>' + money(cb.total) + '</strong></span>' +
+          (cb.extra || cb.less ? '<span class="pd-co-fig" title="Basic salaries ' + esc(money(cb.basic)) + (cb.extra ? ' + bonus, overtime, allowances etc. ' + esc(money(cb.extra)) : '') + (cb.less ? ' − absent / late in ' + esc(money(cb.less)) : '') + '">basic ' + money(cb.basic) + (cb.extra ? ' + ' + money(cb.extra) : '') + (cb.less ? ' − ' + money(cb.less) : '') + '</span>' : '') +
           '<span class="pd-co-fig">' + cb.share + '% of the total</span>';
         head.addEventListener('click', function () { openPayrollCompany_(cb); });
         wrap.appendChild(head);
@@ -4546,7 +4564,8 @@
           (highs.length ? '<div class="dept-high">▲ High: ' + esc(highs.join(' · ')) + '</div>' : '') +
           '<div class="dept-row"><span>Headcount</span><span>' + d.count + '</span></div>' +
           '<div class="dept-row"><span>Total</span><span class="dept-vals">' + cmpBadge_(d.total, avgObj, 'total') + '<span>' + money(d.total) + '</span></span></div>' +
-          deptAdjustmentRows_(d.adjustments, avgObj);
+          deptAdjustmentRows_(d.adjustments, avgObj) +
+          (function () { var m = deptMonthPay_(d); return Math.abs(m.pay - m.basic) > 0.004 ? '<div class="dept-row dept-month-pay" title="Basic + bonus, overtime, allowances etc. − absent / late in (staff deductions and advances come off their own pay)" style="font-weight:700; margin-top:4px;"><span>Payroll this month</span><span>' + money(m.pay) + '</span></div>' : ''; })();   // §229
         card.addEventListener('click', function () { openDeptCompareModal_(d.department); });
         card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDeptCompareModal_(d.department); } });
         deptGrid.appendChild(card);
