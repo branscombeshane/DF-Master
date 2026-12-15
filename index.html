@@ -2247,7 +2247,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-15.320-bonus-keep-pct';
+  var FRONTEND_BUILD = '2026-12-15.321-disc-keep-left';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -7776,12 +7776,12 @@
     d.people.forEach(function (x) { names[x.department] = true; });
     dSel.innerHTML = '<option value="">All departments</option>' + Object.keys(names).sort().map(function (n) { return '<option' + (n === discState.dept ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
     var inD = function (x) { return (!discState.dept || x.department === discState.dept) && (!discState.search || x.name.toLowerCase().indexOf(discState.search.toLowerCase()) !== -1); };
-    var c = { action: 0, open: 0, owner: 0, warn: 0, sunday: 0, all: 0 };
+    var c = { action: 0, open: 0, owner: 0, warn: 0, sunday: 0, dismissed: 0, all: 0 };
     d.people.forEach(function (x) { if (!inD(x)) return; var k = discKind_(x); if (c[k] !== undefined && k !== 'all') c[k]++; if (x.warnings && x.warnings.length && !x.dismissed) c.warn++; if (x.sundays90 && !x.dismissed) c.sunday++; c.all++; });
     var match = function (x) { var f = discState.filter, k = discKind_(x); return f === 'all' || f === k || (f === 'warn' && x.warnings && x.warnings.length && !x.dismissed) || (f === 'sunday' && x.sundays90 && !x.dismissed); };
     var tiles = [['action', 'Absences to deal with', 'var(--critical)', 'Confirmed absences, last ' + d.staleDays + ' days'], ['open', 'Open cases', 'var(--warning)', 'Hearings, appeals, suspensions, plan reviews due'],
       ['owner', 'Waiting for the Owner', 'var(--brand)', 'Dismissals to approve'], ['warn', 'Warnings running', 'var(--warning)', 'Verbal, written or final not expired'],
-      ['sunday', 'Sunday absences', 'var(--critical)', 'Absent on a Sunday shift, last 90 days'], ['all', 'Everyone', 'var(--text-muted)', 'With absences or disciplinary records']];
+      ['sunday', 'Sunday absences', 'var(--critical)', 'Absent on a Sunday shift, last 90 days'], ['dismissed', 'Left the company', 'var(--text-muted)', 'Dismissed or left: files kept, read only'], ['all', 'Everyone', 'var(--text-muted)', 'With absences or disciplinary records']];
     var tEl = document.getElementById('disc-tiles');
     tEl.innerHTML = '<div class="kpi-grid casual-tiles" style="margin-bottom:12px;">' + tiles.map(function (t) {
       return '<button type="button" class="kpi-card" data-disc-tile="' + t[0] + '" style="--dot:' + t[2] + ';' + (discState.filter === t[0] ? 'outline:2px solid var(--brand);' : '') + '"><div class="kpi-head"><span class="name">' + t[1] + '</span></div><div class="big">' + c[t[0]] + '</div><div class="cap">' + t[3] + '</div></button>';
@@ -7799,7 +7799,7 @@
         var susp = (x.todo || []).some(function (q) { return q.kind === 'suspended'; });
         return '<tr><td style="text-align:left;">' + esc(x.name) + (susp ? ' <strong style="color:var(--critical); font-size:11px;">SUSPENDED</strong>' : '') + '<div style="font-size:11px; color:var(--text-muted);">' + esc(x.department) + (x.role ? ' · ' + esc(x.role) : '') + '</div></td>' +
           '<td>' + x.absences + '</td><td>' + (x.sundays ? '<strong style="color:var(--critical);">' + x.sundays + '</strong>' : '0') + '</td>' +
-          '<td style="text-align:left; font-size:12px;">' + (x.dismissed ? '<strong>Dismissed</strong> ' + esc(x.dateDischarged) : (x.warnings || []).length ? x.warnings.map(function (w) { return '<div><strong>' + esc(w.label) + '</strong> · ' + esc((d.categories[w.category] || w.category).split(' ')[0]) + ' · until ' + esc(w.expires) + '</div>'; }).join('') : '<span style="color:var(--text-muted);">None</span>') + '</td>' +
+          '<td style="text-align:left; font-size:12px;">' + (x.dismissed ? '<strong>' + esc(x.leftLabel || 'Left') + '</strong> ' + esc(x.dateDischarged) : (x.warnings || []).length ? x.warnings.map(function (w) { return '<div><strong>' + esc(w.label) + '</strong> · ' + esc((d.categories[w.category] || w.category).split(' ')[0]) + ' · until ' + esc(w.expires) + '</div>'; }).join('') : '<span style="color:var(--text-muted);">None</span>') + '</td>' +
           '<td style="text-align:left; white-space:normal; min-width:200px;">' + nextText(x) + '</td>' +
           '<td><button class="btn ' + (discKind_(x) === 'none' || discKind_(x) === 'dismissed' ? 'secondary ' : '') + 'small" type="button" data-disc-open="' + esc(x.employeeId) + '">Open</button></td></tr>';
       }).join('') : '<tr><td colspan="6" style="text-align:left;">Nobody here.</td></tr>') + '</tbody>';
@@ -8007,6 +8007,8 @@
     var d = discState.data, x = d.people.filter(function (p) { return p.employeeId === id; })[0]; if (!x) return;
     o2 = o2 || {};
     var h = '<div class="toolbar" style="margin:0 0 6px;"><span class="save-status" id="disc-p-status"></span>' + (x.dismissed ? '' : '<button class="btn secondary small" type="button" id="disc-p-new" style="margin-left:auto;">+ New case for ' + esc(x.name.split(' ')[0]) + '</button>') + '</div>';
+    // §231 left the company: the file stays, read only
+    if (x.dismissed) h += '<div class="wa-box" style="margin:0 0 10px;"><strong>' + esc(x.leftLabel || 'Left') + ' on ' + esc(x.dateDischarged || '?') + '</strong>' + (x.leftReason ? ' (' + esc(x.leftReason) + ')' : '') + '. Their disciplinary file is kept here, read only: letters can still be printed' + ((x.todo || []).length ? ' and the open hearing closed off' : '') + '.</div>';
     // to do
     var todo = (x.todo || []);
     if (todo.length) h += '<div class="wa-box warn" style="margin:0 0 10px;"><strong>To do:</strong> ' + todo.map(function (t) { return esc(t.text); }).join(' · ') + '</div>';
@@ -8015,7 +8017,7 @@
       x.occasions.map(function (o) {
         var recs = x.records.filter(function (r) { return o.handledBy.indexOf(r.id) !== -1; });
         return '<tr><td style="text-align:left;">' + esc(discShortDates_(o.dates)) + (o.sundays ? ' <strong style="color:var(--critical); font-size:11px;">SUNDAY</strong>' : '') + '</td><td>' + o.days + '</td><td style="text-align:left; font-size:13px;">' +
-          (recs.length ? recs.map(function (r) { return esc(r.label) + ' (' + esc(r.caseNo) + ')'; }).join(', ') + (o.letter ? ' <span style="color:var(--critical);">(hearing still needed)</span>' : '') : o.stale ? '<span style="color:var(--text-muted);">Not dealt with (too old for a warning now)</span>' : '<strong style="color:var(--critical);">Action needed</strong>') + '</td></tr>';
+          (recs.length ? recs.map(function (r) { return esc(r.label) + ' (' + esc(r.caseNo) + ')'; }).join(', ') + (o.letter ? ' <span style="color:var(--critical);">(hearing still needed)</span>' : '') : x.dismissed ? '<span style="color:var(--text-muted);">Not dealt with (left)</span>' : o.stale ? '<span style="color:var(--text-muted);">Not dealt with (too old for a warning now)</span>' : '<strong style="color:var(--critical);">Action needed</strong>') + '</td></tr>';
       }).join('') + '</tbody></table>';
     var n = x.next, formOpt = null;
     if (!x.dismissed && n && n.kind !== 'outcome' && n.kind !== 'owner' && !o2.newCase && !o2.caseNo) formOpt = { absence: true, kind: n.kind, dates: n.dates, why: n.why, offence: n.offence || 'ABS' };
@@ -8037,9 +8039,9 @@
     if (hr0 && hr0.status === 'pending_owner') {
       var apOpen = x.records.some(function (r) { return r.kind === 'appeal' && r.appealOf === hr0.id && r.status === 'lodged'; });
       h += '<div class="wa-box warn" style="margin-top:14px;"><strong>Dismissal waiting for the Owner</strong> (case ' + esc(hr0.caseNo) + '). Findings: ' + esc(hr0.findings) + (apOpen ? '<br><strong>An appeal is open: decide it first.</strong>' : '') + '</div>' +
-        (d.isOwner ? '<div class="toolbar" style="margin-top:8px;"><label style="font-size:13px;">Last day of work <input type="date" id="disc-last" value="' + esc(hr0.heldOn) + '"></label>' +
+        (d.isOwner ? '<div class="toolbar" style="margin-top:8px;">' + (x.dismissed ? '' : '<label style="font-size:13px;">Last day of work <input type="date" id="disc-last" value="' + esc(hr0.heldOn) + '"></label>') +
           '<button class="btn" type="button" id="disc-approve">Approve dismissal</button>' + (hr0.kind === 'hearing' ? '<button class="btn secondary" type="button" id="disc-to-final">Change to final written warning</button>' : '') + '</div>' +
-          '<div class="hint" style="font-size:12px;">Approving discharges ' + esc(x.name) + ' through the normal Discharge (final pay as usual). Then give them the outcome letter.</div>' : '<p class="hint">Only the Owner can approve it.</p>');
+          '<div class="hint" style="font-size:12px;">' + (x.dismissed ? esc(x.name) + ' was already discharged on ' + esc(x.dateDischarged) + ': approving only records the dismissal on the case (the discharge date and final pay stay as they are).' : 'Approving discharges ' + esc(x.name) + ' through the normal Discharge (final pay as usual). Then give them the outcome letter.') + '</div>' : '<p class="hint">Only the Owner can approve it.</p>');
     }
     // open appeal
     var ap = x.records.filter(function (r) { return r.kind === 'appeal' && r.status === 'lodged'; })[0];
@@ -8107,8 +8109,8 @@
     });
     var apb = document.getElementById('disc-approve');
     if (apb) apb.addEventListener('click', function () {
-      if (!confirm('Dismiss ' + x.name + ' with last day ' + document.getElementById('disc-last').value + '? They are discharged in the Roster.')) return;
-      discSave_({ op: 'approve', id: hr0.id, decision: 'dismiss', lastDay: document.getElementById('disc-last').value }, this, 'Dismissal approved', x.employeeId);
+      if (!confirm(x.dismissed ? 'Record the dismissal of ' + x.name + ' on this case? They were already discharged on ' + x.dateDischarged + '; that stays.' : 'Dismiss ' + x.name + ' with last day ' + document.getElementById('disc-last').value + '? They are discharged in the Roster.')) return;
+      discSave_({ op: 'approve', id: hr0.id, decision: 'dismiss', lastDay: (document.getElementById('disc-last') || {}).value || '' }, this, 'Dismissal approved', x.employeeId);
     });
     var tfb = document.getElementById('disc-to-final');
     if (tfb) tfb.addEventListener('click', function () { var why = prompt('Why change the dismissal to a final written warning?'); if (!why) return; discSave_({ op: 'approve', id: hr0.id, decision: 'final', reason: why }, this, 'Changed to a final written warning', x.employeeId); });
