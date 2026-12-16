@@ -2250,7 +2250,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-15.322-fleet-export';
+  var FRONTEND_BUILD = '2026-12-16.323-hr-bonus-hidden';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -5920,10 +5920,10 @@
     document.getElementById('adj-ded-account-btn').style.display = hide ? 'none' : '';
     var sel = document.getElementById('adj-type');
     Array.prototype.forEach.call(sel.options, function (o) {
-      var off = hide && ADJ_HR_MGMT_TYPES_.indexOf(o.value) === -1;
+      var off = (hide && ADJ_HR_MGMT_TYPES_.indexOf(o.value) === -1) || (state.role === 'hr' && o.value === 'Bonus');   // §233 Bonus is the Owner's
       o.hidden = off; o.disabled = off;
     });
-    if (hide && ADJ_HR_MGMT_TYPES_.indexOf(sel.value) === -1) { sel.value = 'Absent'; sel.dispatchEvent(new Event('change')); }
+    if ((hide && ADJ_HR_MGMT_TYPES_.indexOf(sel.value) === -1) || (state.role === 'hr' && sel.value === 'Bonus')) { sel.value = hide ? 'Absent' : 'Commission'; sel.dispatchEvent(new Event('change')); }
     var note = document.getElementById('adj-money-hidden-note');
     if (note) note.style.display = hide ? '' : 'none';
   }
