@@ -2250,7 +2250,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-16.323-hr-bonus-hidden';
+  var FRONTEND_BUILD = '2026-12-17.324-month-gross-net';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -4506,6 +4506,70 @@
     });
     document.getElementById('casual-weeks-modal').classList.add('active');
   }
+  // §234 (Shane, 17 Dec 2026, like the Batten app): Total Monthly Cost = basic salaries, with the month's Gross, Net (paid
+  // out) and Company cost (Gross + employer UIF + SDL) from the server (payroll.monthPay: the run's figures for people
+  // already run, else the payslip preview). Click = per company / department / person.
+  function monthPayNote_(t) {
+    if (!t || !t.people) return '';
+    if (t.fromRun === t.people) return 'from the payroll run';
+    if (!t.fromRun) return 'preview until payroll is run';
+    return t.fromRun + ' of ' + t.people + ' from the payroll run, the rest a preview';
+  }
+  function randExact_(v) { return 'R ' + moneyExact(v); }
+  function totalCostCardHtml_() {
+    var p = state.payroll, mp = p.monthPay, t = mp && mp.totals;
+    var line = function (label, v) { return '<div class="kpi-row"><span>' + label + '</span><span class="val">' + randExact_(v) + '</span></div>'; };
+    return '<div class="kpi-card" id="pd-total-cost" role="button" tabindex="0" style="cursor:pointer;" title="Click for Gross, Net and Company cost per company, department and person">' +
+      '<div class="kpi-head"><span class="name">Total Monthly Cost</span></div>' +
+      '<div class="kpi-row hero"><span>Basic salaries, ' + esc(monthLabel(state.selectedMonth)) + '</span><span class="val">' + randExact_(p.totalMonthlyCost) + '</span></div>' +
+      (t ? '<div style="border-top:1px dashed var(--border); margin-top:6px; padding-top:4px;">' + line('Gross', t.gross) + line('Net (paid out)', t.net) + line('Company cost', t.companyCost) +
+        '<div style="margin:2px 0 0; font-size:12px; color:var(--text-muted);">' + esc(monthPayNote_(t)) + '</div></div>' : '') +
+      '</div>';
+  }
+  function openMonthPay_() {
+    var p = state.payroll, mp = p && p.monthPay;
+    if (!mp) return;
+    var coOf = {};
+    (p.departments || []).forEach(function (d) { coOf[d.department] = d.company || 'No company set'; });
+    var tree = {}, order = [];
+    (p.employees || []).forEach(function (e) {
+      var v = mp.byEmp[e.id];
+      if (!e.active || !v) return;
+      var co = coOf[e.department] || 'No company set', dn = e.department || '(no department)';
+      if (!tree[co]) { tree[co] = { name: co, depts: {}, t: { n: 0, basic: 0, gross: 0, net: 0, cost: 0 } }; order.push(co); }
+      var d = tree[co].depts[dn] = tree[co].depts[dn] || { name: dn, people: [], t: { n: 0, basic: 0, gross: 0, net: 0, cost: 0 } };
+      d.people.push({ e: e, v: v });
+      [d.t, tree[co].t].forEach(function (x) { x.n++; x.basic += e.amount || 0; x.gross += v.gross; x.net += v.net; x.cost += v.cost; });
+    });
+    var cells = function (t) { return '<td>' + t.n + '</td><td>' + randExact_(t.basic) + '</td><td>' + randExact_(t.gross) + '</td><td>' + randExact_(t.net) + '</td><td>' + randExact_(t.cost) + '</td>'; };
+    var html = '', di = 0, all = { n: 0, basic: 0, gross: 0, net: 0, cost: 0 };
+    order.sort().forEach(function (cn) {
+      var co = tree[cn];
+      ['n', 'basic', 'gross', 'net', 'cost'].forEach(function (k) { all[k] += co.t[k]; });
+      html += '<tr style="font-weight:700; background:var(--bg-subtle, rgba(0,0,0,.04));"><td style="text-align:left;">' + esc(cn) + '</td>' + cells(co.t) + '</tr>';
+      Object.keys(co.depts).sort().forEach(function (dn) {
+        var d = co.depts[dn], key = 'mpd' + (di++);
+        html += '<tr data-mp-dept="' + key + '" style="cursor:pointer;" title="Click for the people"><td style="text-align:left; padding-left:18px;">▸ ' + esc(dn) + '</td>' + cells(d.t) + '</tr>';
+        d.people.sort(function (a, b) { return a.e.name < b.e.name ? -1 : 1; }).forEach(function (x) {
+          html += '<tr data-mp-of="' + key + '" style="display:none; color:var(--text-secondary);"><td style="text-align:left; padding-left:36px;">' + esc(x.e.name) + (x.v.fromRun || !mp.totals.fromRun ? '' : ' <span class="hint" style="margin:0;">preview</span>') + '</td><td></td><td>' + randExact_(x.e.amount || 0) + '</td><td>' + randExact_(x.v.gross) + '</td><td>' + randExact_(x.v.net) + '</td><td>' + randExact_(x.v.cost) + '</td></tr>';
+        });
+      });
+    });
+    html += '<tr style="font-weight:700;"><td style="text-align:left;">Total</td>' + cells(all) + '</tr>';
+    document.getElementById('casual-weeks-title').textContent = 'Total monthly cost — ' + monthLabel(state.selectedMonth);
+    document.getElementById('casual-weeks-sub').textContent = 'Basic = this month\'s basic salaries. Gross = basic + bonus, overtime, commission, travel allowance − absent / late in. Net = what is paid out: Gross − PAYE, UIF, retirement / medical, deductions and advance repayments, + non-taxable allowances. Company cost = Gross + the company\'s UIF and SDL. ' +
+      (mp.totals.fromRun ? 'People already in the payroll run show the run\'s figures; the rest are a preview of their payslip.' : 'Payroll has not been run for this month yet: these are a preview of each payslip.') + ' Click a department for its people.';
+    var body = document.getElementById('casual-weeks-body');
+    body.innerHTML = '<table class="data-table"><thead><tr><th style="text-align:left;">Company / department</th><th>People</th><th>Basic</th><th>Gross</th><th>Net (paid out)</th><th>Company cost</th></tr></thead><tbody>' + html + '</tbody></table>';
+    body.querySelectorAll('[data-mp-dept]').forEach(function (tr) {
+      tr.addEventListener('click', function () {
+        var k = tr.getAttribute('data-mp-dept'), rows = body.querySelectorAll('[data-mp-of="' + k + '"]'), open = rows.length && rows[0].style.display === 'none';
+        rows.forEach(function (r) { r.style.display = open ? '' : 'none'; });
+        tr.firstChild.innerHTML = (open ? '▾ ' : '▸ ') + tr.firstChild.innerHTML.slice(2);
+      });
+    });
+    document.getElementById('casual-weeks-modal').classList.add('active');
+  }
   function renderPayroll() {
     if (!state.payroll) return;
     document.getElementById('payroll-roster-sub').textContent = 'Everyone employed now, with their normal monthly salary, whatever Payroll month is picked (one-month changes are under Payroll > Pay Adjustments). Add, edit or discharge here; who is finalized for the month is under Payroll > Pay status.';
@@ -4531,10 +4595,15 @@
       kpiGrid.innerHTML =
         '<div class="kpi-card"><div class="kpi-head"><span class="name">Headcount (active)</span></div>' +
         '<div class="kpi-row hero"><span>Employees</span><span class="val">' + state.payroll.headcount + '</span></div></div>' +
-        '<div class="kpi-card"><div class="kpi-head"><span class="name">Total Monthly Cost</span></div>' +
-        '<div class="kpi-row hero"><span>Payroll</span><span class="val">' + money(state.payroll.totalMonthlyCost) + '</span></div></div>' +
+        totalCostCardHtml_() +
         '<div class="kpi-card"><div class="kpi-head"><span class="name">Payslips Finalized</span></div>' +
         '<div class="kpi-row hero"><span>' + monthLabel(state.selectedMonth) + '</span><span class="val">' + state.payroll.processedCount + ' / ' + state.payroll.headcount + '</span></div></div>';
+
+      var tcCard = document.getElementById('pd-total-cost');
+      if (tcCard) {
+        tcCard.addEventListener('click', function () { openMonthPay_(); });
+        tcCard.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openMonthPay_(); } });
+      }
 
       var deptGrid = document.getElementById('payroll-dept-grid');
       deptGrid.innerHTML = '';
