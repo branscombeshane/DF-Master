@@ -396,6 +396,13 @@
   #payroll-subtabs .sm-sub { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
   #payroll-subtabs .sm-sub[hidden] { display: none; }
   #payroll-subtabs .sm-sub button { border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; margin-right: 0; font-size: 12.5px; }
+  /* §235 Casuals: the week bar, then one section at a time */
+  .cas-weekbar { margin-bottom: 10px; }
+  .cas-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .cas-tabs button { border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+  .cas-tabs button.active { background: color-mix(in srgb, var(--brand) 14%, transparent); border-color: var(--brand); color: var(--text-primary); font-weight: 600; }
+  .cas-tabs button .cas-count { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--critical); color: #fff; }
+  #payroll-sub-casuals [data-cpanel][hidden] { display: none; }
   #payroll-subtabs .sm-sub button.active { background: color-mix(in srgb, var(--brand) 14%, transparent); border-color: var(--brand); color: var(--text-primary); }
   .payroll-subview { display: none; }
   .payroll-subview.active { display: block; }
@@ -545,7 +552,7 @@
   table.casual-grid td.name-cell { white-space: normal; min-width: 170px; }
   table.casual-grid .sub { display: block; font-size: 11px; color: var(--text-muted); font-weight: 400; }
   table.casual-grid input.hrs {
-    width: 56px; text-align: right; padding: 7px 6px; border-radius: 6px; border: 1px solid var(--border);
+    width: 46px; text-align: right; padding: 7px 5px; border-radius: 6px; border: 1px solid var(--border);
     background: var(--surface-1); color: var(--text-primary); font-size: 13px; font-variant-numeric: tabular-nums;
   }
   table.casual-grid input.hrs:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -575,8 +582,11 @@
   .casual-tiles .kpi-card:hover, .casual-tiles .kpi-card:focus-visible { box-shadow: 0 2px 10px rgba(0,0,0,0.12); transform: translateY(-1px); outline:none; }
   .casual-tiles .kpi-card .big { font-size:26px; font-weight:700; font-variant-numeric: tabular-nums; }
   .casual-tiles .kpi-card .cap { font-size:12px; color:var(--text-secondary); margin-top:2px; }
-  table.casual-grid td.paid-cell { text-align: left; white-space: nowrap; min-width: 130px; }
+  table.casual-grid td.paid-cell { text-align: left; white-space: normal; min-width: 110px; max-width: 190px; }
   table.casual-grid .paid-chip { color: var(--good); font-weight: 700; }
+  table.casual-grid .notpaid-chip { color: var(--critical); font-weight: 700; }
+  table.casual-grid .notpaid-why { display:block; white-space:normal; font-size:12px; color:var(--text); margin-top:2px; }
+  .casual-np-btn { margin-top:4px; font-size:12px; padding:2px 8px; }
   table.casual-grid label.paid-tick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
   table.casual-grid label.paid-tick input { width: 18px; height: 18px; accent-color: var(--brand); }
   table.casual-grid td.meta-cell { min-width: 135px; vertical-align: top; }
@@ -1859,6 +1869,16 @@
       </div>
 
       <div class="payroll-subview" id="payroll-sub-casuals">
+        <!-- §235 (Shane, 19 Dec 2026: "the page is becoming long to scroll"): the week, then one section at a time -->
+        <div class="toolbar cas-weekbar">
+          <button class="btn secondary small" id="casuals-prev" title="Previous week">&lsaquo; Prev</button>
+          <select id="casuals-week" aria-label="Week"></select>
+          <button class="btn secondary small" id="casuals-next" title="Next week">Next &rsaquo;</button>
+          <span class="status-badge" id="casuals-status-badge"></span>
+          <span class="save-status" id="casuals-status"></span>
+        </div>
+        <div class="cas-tabs" id="casuals-tabs" role="tablist" aria-label="Casuals sections"></div>
+        <div data-cpanel="insights">
         <div class="panel" id="casual-ins-panel" style="display:none;">
           <button type="button" class="ins-head" id="casual-ins-toggle" aria-expanded="false" aria-controls="casual-ins-wrap">
             <span class="ins-h">Casual insights</span>
@@ -1878,16 +1898,11 @@
             </div>
           </div>
         </div>
+        </div>
+        <div data-cpanel="hours">
         <div class="panel">
           <h2>Casuals — weekly hours</h2>
           <p class="panel-sub" id="casuals-sub">Casuals are paid weekly (Monday to Sunday) by eWallet to their cell number. Capture the hours worked each day, then submit the week.</p>
-          <div class="toolbar">
-            <button class="btn secondary small" id="casuals-prev" title="Previous week">&lsaquo; Prev</button>
-            <select id="casuals-week" aria-label="Week"></select>
-            <button class="btn secondary small" id="casuals-next" title="Next week">Next &rsaquo;</button>
-            <span class="status-badge" id="casuals-status-badge"></span>
-            <span class="save-status" id="casuals-status"></span>
-          </div>
           <div id="casuals-banner"></div>
           <div id="casuals-tiles"></div>
           <div id="casuals-pending-note"></div>
@@ -1903,6 +1918,8 @@
           </div>
         </div>
 
+        </div>
+        <div data-cpanel="pay">
         <div class="panel" id="casuals-pay-panel" style="display:none;">
           <h2>Pay list</h2>
           <p class="panel-sub" id="casuals-pay-sub"></p>
@@ -1917,6 +1934,8 @@
           </div>
         </div>
 
+        </div>
+        <div data-cpanel="people">
         <div class="panel">
           <h2>Casuals</h2>
           <p class="panel-sub">Everyone who works casual shifts. A cell number is required — they are paid by eWallet to it.</p>
@@ -1936,6 +1955,8 @@
           </div>
         </div>
 
+        </div>
+        <div data-cpanel="rates">
         <div class="panel" id="casuals-rates-panel" style="display:none;">
           <h2>Hourly rates</h2>
           <p class="panel-sub">One hourly rate per department. Casuals are paid hours &times; their department's rate. Someone ticked as paid keeps the rate they were paid at.</p>
@@ -1944,6 +1965,7 @@
             <button class="btn" id="casuals-rates-save">Save rates</button>
             <span class="save-status" id="casuals-rates-status"></span>
           </div>
+        </div>
         </div>
       </div>
     </section>
@@ -2250,7 +2272,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-17.324-month-gross-net';
+  var FRONTEND_BUILD = '2026-12-19.325-casual-tabs-notpaid';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -3587,6 +3609,7 @@
     if (monthRow) monthRow.style.display = (key === 'casuals' || key === 'attendance' || key === 'bonus') ? 'none' : 'flex';
     if (key === 'bonus' && typeof openBonus_ === 'function') openBonus_();   // §199
     if (key === 'clockins' && typeof loadAttendancePay_ === 'function' && !(attPayState.data && attPayState.data.month === state.selectedMonth)) loadAttendancePay_();   // §207
+    if (key === 'casuals' && typeof renderCasualTabs_ === 'function') renderCasualTabs_();   // §235
     if (key === 'casuals' && typeof loadCasuals === 'function') loadCasuals();
     if (key === 'status' && state.role === 'owner' && typeof loadPayChecks_ === 'function') loadPayChecks_();   // §193
     if (key === 'attendance' && typeof showAttendancePanel_ === 'function') showAttendancePanel_(state.attPanel || 'daily');
@@ -7405,6 +7428,7 @@
     Array.prototype.forEach.call(el.querySelectorAll('[data-pending-week]'), function (b) {
       b.addEventListener('click', function () {
         if (casualDirtyCount_() && !window.confirm('You have unsaved hours. Switch week and discard them?')) return;
+        state.casualPanel = 'pay';   // §235 a week waiting to be paid opens on its Pay list
         loadCasuals(b.getAttribute('data-pending-week'));
       });
     });
@@ -9612,7 +9636,9 @@
   }
   function casualPaidCounts_(w) {
     var people = w.casuals.filter(function (c) { return c.totalHours > 0; });
-    return { n: people.length, paid: people.filter(function (c) { return c.status === 'paid'; }).length };
+    var paid = people.filter(function (c) { return c.status === 'paid'; }).length;
+    var notPaid = people.filter(function (c) { return c.status === 'notpaid'; }).length;   // §236
+    return { n: people.length, paid: paid, notPaid: notPaid, done: paid + notPaid };
   }
 
   // The approving manager + reason shown for a casual: unsaved edits first.
@@ -9628,6 +9654,53 @@
     return { hours: hrs, total: total, amount: (!casualIsHr_() && c.rate && c.status !== 'paid') ? Math.round(total * c.rate * 100) / 100 : c.amount };
   }
 
+  // §235 (Shane, 19 Dec 2026: "add sub headings in the casuals section, the page is becoming long to scroll"): one
+  // section at a time under the week bar. Who sees which is unchanged: Pay list not for HR, Rates + Insights Owner only.
+  var CASUAL_PANELS_ = [
+    { key: 'hours', label: 'Weekly hours' },
+    { key: 'pay', label: 'Pay list', notHr: true },
+    { key: 'people', label: 'Casuals (people)' },
+    { key: 'rates', label: 'Hourly rates', ownerOnly: true },
+    { key: 'insights', label: 'Insights', ownerOnly: true }
+  ];
+  function casualPanelsFor_() {
+    return CASUAL_PANELS_.filter(function (t) { return !(t.ownerOnly && !casualIsOwner_()) && !(t.notHr && casualIsHr_()); });
+  }
+  function renderCasualTabs_() {
+    var bar = document.getElementById('casuals-tabs'); if (!bar) return;
+    var list = casualPanelsFor_(), sig = state.role + '|' + list.map(function (t) { return t.key; }).join(',');
+    if (bar.getAttribute('data-sig') !== sig) {
+      bar.setAttribute('data-sig', sig);
+      bar.innerHTML = '';
+      list.forEach(function (t) {
+        var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('data-cpanel-btn', t.key);
+        b.innerHTML = esc(t.label) + '<span class="cas-count" hidden></span>';
+        b.addEventListener('click', function () { showCasualPanel_(t.key); });
+        bar.appendChild(b);
+      });
+    }
+    showCasualPanel_(state.casualPanel || 'hours', true);
+  }
+  function showCasualPanel_(key, keepScroll) {
+    var list = casualPanelsFor_();
+    if (!list.some(function (t) { return t.key === key; })) key = 'hours';
+    state.casualPanel = key;
+    Array.prototype.forEach.call(document.querySelectorAll('#payroll-sub-casuals [data-cpanel]'), function (el) { el.hidden = el.getAttribute('data-cpanel') !== key; });
+    Array.prototype.forEach.call(document.querySelectorAll('#casuals-tabs [data-cpanel-btn]'), function (b) {
+      var on = b.getAttribute('data-cpanel-btn') === key; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (key === 'insights' && typeof casInsSetOpen_ === 'function' && !casIns.open) casInsSetOpen_(true);   // its own tab: open straight away
+    if (!keepScroll) { var bar = document.getElementById('casuals-tabs'); if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start' }); }
+  }
+  // Pay list tab: how many people with hours this week are not ticked paid yet (Owner / Staff only)
+  function casualTabCounts_() {
+    var w = casualState.week, b = document.querySelector('#casuals-tabs [data-cpanel-btn="pay"] .cas-count');
+    if (!b || !w) return;
+    var pc = casualPaidCounts_(w), n = (w.status === 'open' || casualIsHr_()) ? 0 : pc.n - pc.done;
+    b.hidden = !n; b.textContent = n ? String(n) : '';
+    b.title = n ? n + ' still to pay this week' : '';
+  }
+
   var casualPendingSig_ = '';
   function renderCasuals() {
     var w = casualState.week; if (!w) return;
@@ -9639,7 +9712,8 @@
     var badge = document.getElementById('casuals-status-badge');
     badge.className = 'status-badge ' + (w.status === 'paid' ? 'finalized' : 'in-progress');
     var pc = casualPaidCounts_(w);
-    badge.textContent = w.status === 'paid' ? 'Paid' : (w.status === 'submitted' ? (pc.paid ? 'Submitted — ' + pc.paid + ' of ' + pc.n + ' paid' : 'Submitted — awaiting payment') : 'Open');
+    var npTxt = pc.notPaid ? ', ' + pc.notPaid + ' not paid' : '';
+    badge.textContent = w.status === 'paid' ? (pc.notPaid ? 'Done — ' + pc.paid + ' paid' + npTxt : 'Paid') : (w.status === 'submitted' ? (pc.done ? 'Submitted — ' + pc.paid + ' of ' + pc.n + ' paid' + npTxt : 'Submitted — awaiting payment') : 'Open');
     document.getElementById('casuals-sub').textContent = casualWeekLabel_(w.weekStart) +
       ' — Monday to Sunday, hours per day. Casuals are paid by eWallet to their cell number.';
 
@@ -9659,7 +9733,7 @@
           '<td class="name-cell"><strong>' + esc(c.name) + '</strong><span class="sub">' + esc(casualPhone_(c.cellNumber)) + ' &middot; ' + esc(c.department) + (c.active ? '' : ' &middot; inactive') + '</span>' + casualWeeksChip_(c) + '</td>' +
           days.map(function (d, i) {
             return '<td class="' + (d.weekend ? 'weekend' : '') + '" style="text-align:center;"><input class="hrs' + (casualState.dirty[c.id] ? ' dirty' : '') + '" type="text" inputmode="decimal" data-day="' + i + '" value="' + casualHrs_(live.hours[i]) + '"' +
-              (c.locked ? ' disabled title="' + (c.status === 'paid' ? 'Paid — locked' : 'Submitted — locked') + '"' : '') + ' aria-label="' + esc(c.name + ' ' + d.name) + ' hours"></td>';
+              (c.locked ? ' disabled title="' + (c.status === 'paid' ? 'Paid — locked' : (c.status === 'notpaid' ? 'Not paid — locked' : 'Submitted — locked')) + '"' : '') + ' aria-label="' + esc(c.name + ' ' + d.name) + ' hours"></td>';
           }).join('') +
           '<td class="tot">' + casualTotInner_(c, live, isHr) + '</td>' +
           '<td class="meta-cell"><input class="cmeta cm-by' + (casualState.dirty[c.id] ? ' dirty' : '') + '" type="text" list="casual-managers" maxlength="80" autocomplete="off" placeholder="Manager\'s name" value="' + esc(casualMeta_(c).approvedBy) + '"' + (c.locked ? ' disabled' : '') + ' aria-label="' + esc(c.name) + ' approved by"></td>' +
@@ -9667,6 +9741,7 @@
           (isHr ? '' : '<td class="rate">' + (c.rate ? casualRand_(c.rate) : '<span style="color:var(--critical);">no rate</span>') + '</td><td class="amt">' + (live.amount === null ? '—' : casualRand_(live.amount)) + '</td>') +
           '<td class="paid-cell">' + (c.status === 'paid'
             ? '<span class="paid-chip">&#10003; Paid</span><span class="sub">' + esc(casualStamp_(c.paidAt)) + '</span>'
+            : c.status === 'notpaid' ? casualNotPaidHtml_(c)
             : (c.totalHours > 0 ? '<span class="sub" style="margin:0;">Not paid yet</span>' : '<span class="sub" style="margin:0;">—</span>')) + '</td>' +
           '</tr>';
       }).join('') + '</tbody>' +
@@ -9682,8 +9757,8 @@
     // ----- banner / buttons -----
     var banner = '';
     if (w.status === 'submitted' && isHr) banner = '<div class="casual-note">This week has been submitted to the Owner for payment. Hours are locked.</div>';
-    if (w.status === 'paid') banner = '<div class="casual-note">Everyone has been paid for this week. Hours are locked.</div>';
-    else if (pc.paid) banner += '<div class="casual-note">' + pc.paid + ' of ' + pc.n + ' paid so far — paid rows are locked.</div>';
+    if (w.status === 'paid') banner = '<div class="casual-note">' + (pc.notPaid ? 'Everyone has been paid or marked Not paid for this week (' + pc.notPaid + ' not paid — see the Paid column for why).' : 'Everyone has been paid for this week.') + ' Hours are locked.</div>';
+    else if (pc.done) banner += '<div class="casual-note">' + pc.paid + ' of ' + pc.n + ' paid so far' + (pc.notPaid ? ', ' + pc.notPaid + ' marked Not paid' : '') + ' — those rows are locked.</div>';
     if (!isHr && w.missingRates && w.missingRates.length && w.status !== 'paid') {
       banner += '<div class="casual-note err">No hourly rate for the department of: ' + esc(w.missingRates.join(', ')) + (isOwner ? '. Set it under Hourly rates below.' : '. Ask the Owner to set the rate.') + '</div>';
     }
@@ -9707,6 +9782,8 @@
     renderCasualPay_();
     renderCasualPeople_();
     renderCasualRates_();
+    renderCasualTabs_();   // §235
+    casualTabCounts_();
     if (document.activeElement === document.body) { /* keep focus where it was */ }
   }
 
@@ -9798,16 +9875,19 @@
     var paying = w.casuals.filter(function (c) { return c.totalHours > 0; });
     var pc = casualPaidCounts_(w);
     document.getElementById('casuals-pay-sub').textContent = casualWeekLabel_(w.weekStart) + ' — pay each casual by eWallet to the cell number shown' +
-      '. Tick each person once they have been paid — the date and time are stamped.';
+      '. Tick each person once they have been paid — the date and time are stamped. If someone is not being paid, click Not paid and give the reason (HR sees Paid / Not paid and the reason, never amounts).';
     var head = '<thead><tr><th style="text-align:left;">Casual</th><th style="text-align:left;">Cell number (eWallet)</th><th style="text-align:left;">Department</th><th style="text-align:left;">Approved by</th><th>Hours</th><th>Rate / hr</th><th>Amount</th><th style="text-align:left;">Paid</th></tr></thead>';
     var body = paying.length ? '<tbody>' + paying.map(function (c) {
       return '<tr><td>' + esc(c.name) + (c.reason ? '<span class="sub" style="white-space:normal; max-width:340px;">' + esc(c.reason) + '</span>' : '') + '</td><td style="text-align:left;">' + esc(casualPhone_(c.cellNumber)) + '</td><td style="text-align:left;">' + esc(c.department) + '</td><td style="text-align:left;">' + (c.approvedBy ? esc(c.approvedBy) : '<span style="color:var(--critical);">—</span>') + '</td><td>' + casualHrs_(c.totalHours) +
-        '</td><td>' + (c.rate ? casualRand_(c.rate) : '<span style="color:var(--critical);">no rate</span>') + '</td><td>' + (c.amount === null ? '—' : casualRand_(c.amount)) + '</td>' +
-        '<td class="paid-cell"><label class="paid-tick"><input type="checkbox" class="paid-cb" data-casual-paid="' + esc(c.id) + '"' + (c.status === 'paid' ? ' checked' : '') +
+        '</td><td>' + (c.rate ? casualRand_(c.rate) : '<span style="color:var(--critical);">no rate</span>') + '</td><td>' + (c.status === 'notpaid' ? '<span class="notpaid-chip" style="color:var(--critical);">R 0</span>' : (c.amount === null ? '—' : casualRand_(c.amount))) + '</td>' +
+        (c.status === 'notpaid'
+          ? '<td class="paid-cell" data-casual-np="' + esc(c.id) + '">' + casualNotPaidHtml_(c) + (w.canPay ? '<br><button type="button" class="btn secondary casual-np-btn" data-casual-np-undo="' + esc(c.id) + '">Undo Not paid</button>' : '') + '</td></tr>'
+          : '<td class="paid-cell"><label class="paid-tick"><input type="checkbox" class="paid-cb" data-casual-paid="' + esc(c.id) + '"' + (c.status === 'paid' ? ' checked' : '') +
         (w.canPay && (c.status === 'paid' || c.status === 'submitted') ? '' : ' disabled title="' + (c.status === 'open' ? 'The week has not been submitted yet' : 'Not available') + '"') + ' aria-label="' + esc(c.name) + ' paid"> ' +
-        (c.status === 'paid' ? '<span class="paid-chip">Paid</span>' : '<span style="color:var(--text-muted);">Not paid</span>') + '</label>' +
-        (c.status === 'paid' ? '<span class="sub">' + esc(casualStamp_(c.paidAt)) + '</span>' : '') + '</td></tr>';
-    }).join('') + '</tbody><tfoot><tr><td colspan="4">Total to pay</td><td>' + casualHrs_(w.totalHours) + '</td><td></td><td>' + casualRand_(w.totalAmount) + '</td><td>' + pc.paid + ' of ' + pc.n + ' paid</td></tr></tfoot>'
+        (c.status === 'paid' ? '<span class="paid-chip">Paid</span>' : '<span style="color:var(--text-muted);">Not paid yet</span>') + '</label>' +
+        (c.status === 'paid' ? '<span class="sub">' + esc(casualStamp_(c.paidAt)) + '</span>' : '') +
+        (w.canPay && c.status === 'submitted' ? '<br><button type="button" class="btn secondary casual-np-btn" data-casual-np-set="' + esc(c.id) + '">Not paid…</button>' : '') + '</td></tr>');
+    }).join('') + '</tbody><tfoot><tr><td colspan="4">Total to pay</td><td>' + casualHrs_(w.totalHours) + '</td><td></td><td>' + casualRand_(w.totalAmount) + '</td><td>' + pc.paid + ' of ' + pc.n + ' paid' + (pc.notPaid ? ' · ' + pc.notPaid + ' not paid' : '') + '</td></tr></tfoot>'
       : '<tbody><tr><td colspan="8" style="text-align:center; color:var(--text-muted);">No hours captured for this week yet.</td></tr></tbody>';
     var t = document.getElementById('casuals-pay-table');
     t.className = 'data-table casual-grid';
@@ -9818,6 +9898,41 @@
     Array.prototype.forEach.call(t.querySelectorAll('.paid-cb'), function (cb) {
       cb.addEventListener('change', function () { onCasualPaidToggle_(cb); });
     });
+    Array.prototype.forEach.call(t.querySelectorAll('[data-casual-np-set]'), function (b) {
+      b.addEventListener('click', function () { onCasualNotPaid_(b, b.getAttribute('data-casual-np-set'), true); });
+    });
+    Array.prototype.forEach.call(t.querySelectorAll('[data-casual-np-undo]'), function (b) {
+      b.addEventListener('click', function () { onCasualNotPaid_(b, b.getAttribute('data-casual-np-undo'), false); });
+    });
+  }
+
+  // §236 "Not paid" chip + reason + when; shown to HR too (no money in it).
+  function casualNotPaidHtml_(c) {
+    return '<span class="notpaid-chip">&#10007; Not paid</span>' +
+      (c.notPaidReason ? '<span class="notpaid-why">' + esc(c.notPaidReason) + '</span>' : '') +
+      (c.notPaidAt ? '<span class="sub">' + esc(casualStamp_(c.notPaidAt)) + '</span>' : '');
+  }
+
+  // §236 Owner marks one casual Not paid (reason required) or undoes it.
+  function onCasualNotPaid_(btn, id, set) {
+    var w = casualState.week, status = document.getElementById('casuals-pay-status');
+    var c = w.casuals.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    if (casualDirtyCount_()) { flashStatus(status, 'Save the hours first.', 'save-status err', 5000); return; }
+    var reason = '';
+    if (set) {
+      reason = window.prompt('Why is ' + c.name + ' not being paid for this week? HR will see this reason.', '');
+      if (reason === null) return;
+      reason = reason.replace(/\s+/g, ' ').trim();
+      if (reason.length < 5 || reason.indexOf(' ') === -1) { flashStatus(status, 'Give the reason in a few words.', 'save-status err', 6000); return; }
+    } else if (!window.confirm('Undo Not paid for ' + c.name + '? They go back to waiting for payment.')) return;
+    btn.disabled = true; btn.textContent = 'Saving…';
+    flashStatus(status, 'Saving…', 'save-status', 0);
+    callApi('setCasualPaid', { weekStart: w.weekStart, casualId: id, paid: set ? 'notpaid' : 'false', reason: reason }).then(function (res) {
+      if (!res || !res.ok) { btn.disabled = false; btn.textContent = set ? 'Not paid…' : 'Undo Not paid'; flashStatus(status, (res && res.error) || 'Could not save', 'save-status err', 9000); return; }
+      casualState.week = res; renderCasuals();
+      flashStatus(document.getElementById('casuals-pay-status'), set ? c.name + ' marked Not paid' : c.name + ' is waiting for payment again', 'save-status ok', 4000);
+    }).catch(function () { btn.disabled = false; btn.textContent = set ? 'Not paid…' : 'Undo Not paid'; flashStatus(status, 'Network error', 'save-status err', 6000); });
   }
 
   // Owner ticks / un-ticks one casual as paid.
@@ -9853,12 +9968,12 @@
   function downloadCasualCsv_() {
     var w = casualState.week;
     var rows = w.casuals.filter(function (c) { return c.totalHours > 0; });
-    var lines = [['Name', 'Cell number', 'Department'].concat(CASUAL_DAYS).concat(['Total hours', 'Approved by', 'Reason', 'Rate per hour', 'Amount', 'Paid at']).map(casualCsvCell_).join(',')];
+    var lines = [['Name', 'Cell number', 'Department'].concat(CASUAL_DAYS).concat(['Total hours', 'Approved by', 'Reason', 'Rate per hour', 'Amount', 'Paid at', 'Not paid because']).map(casualCsvCell_).join(',')];
     rows.forEach(function (c) {
       lines.push([casualCsvCell_(c.name), '="' + String(c.cellNumber).replace(/\D/g, '') + '"', casualCsvCell_(c.department)]
-        .concat(c.hours.map(function (x) { return x || 0; })).concat([c.totalHours, casualCsvCell_(c.approvedBy), casualCsvCell_(c.reason), c.rate || '', c.amount === null ? '' : c.amount, casualCsvCell_(c.status === 'paid' ? casualStamp_(c.paidAt) : '')]).join(','));
+        .concat(c.hours.map(function (x) { return x || 0; })).concat([c.totalHours, casualCsvCell_(c.approvedBy), casualCsvCell_(c.reason), c.rate || '', c.amount === null ? '' : c.amount, casualCsvCell_(c.status === 'paid' ? casualStamp_(c.paidAt) : ''), casualCsvCell_(c.status === 'notpaid' ? 'Not paid: ' + (c.notPaidReason || '') : '')]).join(','));
     });
-    lines.push(['Total', '', ''].concat(CASUAL_DAYS.map(function () { return ''; })).concat([w.totalHours, '', '', '', w.totalAmount, '']).join(','));
+    lines.push(['Total', '', ''].concat(CASUAL_DAYS.map(function () { return ''; })).concat([w.totalHours, '', '', '', w.totalAmount, '', '']).join(','));
     var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = casualFileBase_() + '.csv';
@@ -9880,7 +9995,7 @@
     function rowHtml(c) {
       return '<tr><td style="' + tdL + '">' + esc(c.name) + (c.reason ? '<div style="font-size:7.5px; color:#555; font-style:italic; margin-top:2px;">' + esc(c.reason) + '</div>' : '') + '</td><td style="' + tdL + '">' + esc(casualPhone_(c.cellNumber)) + '</td><td style="' + tdL + '">' + esc(c.department) + '</td>' +
         c.hours.map(function (x) { return '<td style="' + td + '">' + (x ? casualHrs_(x) : '') + '</td>'; }).join('') +
-        '<td style="' + td + '">' + casualHrs_(c.totalHours) + '</td><td style="' + tdL + '">' + esc(c.approvedBy || '') + '</td><td style="' + td + '">' + (c.rate ? casualRand_(c.rate) : '') + '</td><td style="' + td + ' font-weight:700;">' + (c.amount === null ? '' : casualRand_(c.amount)) + '</td></tr>';
+        '<td style="' + td + '">' + casualHrs_(c.totalHours) + '</td><td style="' + tdL + '">' + esc(c.approvedBy || '') + '</td><td style="' + td + '">' + (c.rate ? casualRand_(c.rate) : '') + '</td><td style="' + td + ' font-weight:700;">' + (c.status === 'notpaid' ? 'Not paid' : (c.amount === null ? '' : casualRand_(c.amount))) + '</td></tr>';
     }
     var total = '<tr style="font-weight:700;"><td style="' + tdL + ' border-top:1px solid #999;" colspan="3">Total to pay</td>' +
       CASUAL_DAYS.map(function () { return '<td style="' + td + ' border-top:1px solid #999;"></td>'; }).join('') +
