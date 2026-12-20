@@ -1681,7 +1681,7 @@
       <div class="payroll-subview" id="payroll-sub-attendance">
         <div class="panel" data-attpanel="daily">
           <h2>Daily attendance</h2>
-          <p class="panel-sub">Who came in and when, against each person's shift (from BioTime's schedule; change someone's shift by clicking their name). A night shift belongs to the day it starts. Late or early only counts beyond the grace period. Click a tile to filter, a name to see their last 14 days.</p>
+          <p class="panel-sub">Who came in and when, against each person's shift (from BioTime's schedule; change someone's shift by clicking their name). A night shift belongs to the day it starts. Late or early only counts beyond the grace period. Click a tile to filter, a name to see their last 45 days of clock-ins (people not scheduled are listed under the table).</p>
           <div class="toolbar">
             <button class="btn secondary small" id="attd-prev" title="Previous day">&lsaquo; Prev</button>
             <input type="date" id="attd-date">
@@ -1696,6 +1696,7 @@
           <div id="attd-holiday" style="display:none; margin:0 0 12px; padding:10px 14px; border-radius:10px; border:1px solid var(--brand); background:color-mix(in srgb, var(--brand) 8%, transparent); font-size:13px;"></div>
           <div id="attd-tiles"></div>
           <div style="overflow-x:auto;"><table class="data-table" id="attd-table"></table></div>
+          <div id="attd-off" style="display:none; margin-top:18px;"></div>
         </div>
         <div class="panel" data-attpanel="leave">
           <h2>Leave management</h2>
@@ -2272,7 +2273,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-19.325-casual-tabs-notpaid';
+  var FRONTEND_BUILD = '2026-12-20.326-attendance-not-scheduled';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -9027,7 +9028,24 @@
           '<td' + (r.otMin ? ' style="color:var(--good); font-weight:700;"' : '') + '>' + (r.otMin ? String(Math.round(r.otMin / 60 * 100) / 100) : '') + '</td>' +
           '<td style="text-align:left;">' + attdChip_(r) + '</td></tr>';
       }).join('') : '<tr><td colspan="10" style="text-align:left; color:var(--text-muted);">Nobody here.</td></tr>') + '</tbody>';
-    Array.prototype.forEach.call(table.querySelectorAll('[data-attd-person]'), function (b) {
+    // §237 (Shane, 20 Dec): everyone else (off, no shift, not on the holiday team) in their own list under the main one,
+    // so any person's clock-in history is one click away whatever day it is. Follows the department filter and search.
+    var offEl = document.getElementById('attd-off');
+    var offList = f === 'scheduled' ? rows.filter(function (r) { return sched.indexOf(r) === -1 && (!q || r.name.toLowerCase().indexOf(q) !== -1); })
+      .sort(function (a, b) { return (a.department + '|' + a.name).localeCompare(b.department + '|' + b.name); }) : [];
+    if (!offList.length) { offEl.style.display = 'none'; offEl.innerHTML = ''; }
+    else {
+      offEl.style.display = '';
+      offEl.innerHTML = '<h3 style="font-size:15px; margin:0 0 2px;">Not scheduled ' + (isToday ? 'today' : 'that day') + ' (' + offList.length + ')</h3>' +
+        '<div style="margin:0 0 8px; font-size:12px; color:var(--text-muted);">' + (d.holiday ? 'Off for the holiday' : 'Off ' + (isToday ? 'today' : 'that day')) + ', no shift on file, or on leave on a day off. Click a name for their clock-in history.</div>' +
+        '<div style="overflow-x:auto;"><table class="data-table"><thead><tr><th style="text-align:left;">Employee</th><th style="text-align:left;">Department</th><th style="text-align:left;">Their shift</th><th style="text-align:left;">Status</th></tr></thead><tbody>' +
+        offList.map(function (r) {
+          return '<tr><td style="text-align:left;"><button type="button" data-attd-person="' + esc(r.empCode) + '"' + (r.leftOn ? ' data-attd-left="' + esc(r.leftOn) + '"' : '') + ' style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;">' + esc(r.name) + '</button></td>' +
+            '<td style="text-align:left;">' + esc(r.department) + '</td><td style="text-align:left;">' + (r.shift ? esc(r.shift) : '<span style="color:var(--warning);">no shift on file</span>') + '</td>' +
+            '<td style="text-align:left;">' + attdChip_(r) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('#attd-table [data-attd-person], #attd-off [data-attd-person]'), function (b) {
       // §102: someone who left: their last 31 days up to the last day
       b.addEventListener('click', function () {
         var lo = b.getAttribute('data-attd-left'), td = attdToday_();
