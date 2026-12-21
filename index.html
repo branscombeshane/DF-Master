@@ -2290,7 +2290,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-20.328-biotime-half-days';
+  var FRONTEND_BUILD = '2026-12-21.329-suspension-attendance';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -8009,7 +8009,9 @@
       '<div class="field" data-disc-f="witness"><label>Witness (refused to sign)</label><input type="text" id="disc-witness" maxlength="80"></div>' +
       '<div class="field" data-disc-f="return"><label>Must return or contact us by</label><input type="date" id="disc-return"></div>' +
       '<div class="field" data-disc-f="susp" style="grid-column:1/-1;"><label>Why must the employee stay away while it is investigated?</label><input type="text" id="disc-susp-why" maxlength="400" placeholder="e.g. could influence witnesses or tamper with evidence; danger to people or property"></div>' +
-      '<div class="field" data-disc-f="susp"><label>Suspended until (optional; usually the hearing)</label><input type="date" id="disc-susp-to"></div>' +
+      '<div class="field" data-disc-f="susp"><label>Suspended until (optional; usually the hearing)</label><input type="date" id="disc-susp-to">' +
+        // §240 the suspension is what makes days "suspended" in attendance (paid, never absent): there is no other way
+        '<div class="hint" style="margin:4px 0 0;">From the date of this step until the suspension ends, their shift days show in attendance as <strong>Suspended pending disciplinary</strong> with this case number: paid, never absent. Sent home earlier? Use that day as the date.</div></div>' +
       '<div class="field" data-disc-f="hearing"><label id="disc-at-label">Hearing date and time (at least 48 h after the notice)</label><input type="datetime-local" id="disc-at"></div>' +
       '<div class="field" data-disc-f="hearing"><label>Venue</label><input type="text" id="disc-venue" maxlength="120" placeholder="e.g. Boardroom, Veg factory"></div>' +
       '<div class="field" data-disc-f="hearing"><label>Chairperson (a manager not involved)</label><select id="disc-chair">' + chairOpts + '</select></div>' +
@@ -8189,7 +8191,7 @@
         '<table class="data-table" style="margin-top:6px;"><tbody>' + rs.map(function (r) {
           var det = (r.kind === 'hearing' || r.kind === 'enquiry') ? 'Notice ' + esc(r.issued) + ', ' + esc(r.hearingAt.replace('T', ' ')) + ', chair ' + esc(r.chair) + (r.outcome ? '<br>Outcome: <strong>' + esc(DISC_OUTCOME_[r.outcome] || r.outcome) + '</strong> (' + esc(r.heldOn) + ')' : '') + (r.status === 'pending_owner' ? '<br><strong style="color:var(--brand);">Waiting for the Owner</strong>' : r.status === 'dismissed' ? '<br><strong>Dismissed</strong>' : '')
             : r.kind === 'abscond' ? 'Sent ' + esc(r.issued) + ', return by ' + esc(r.hearingAt)
-            : r.kind === 'suspension' ? 'From ' + esc(r.issued) + (r.suspendTo ? ' to ' + esc(r.suspendTo) : '') + (r.status === 'active' ? ' <strong style="color:var(--critical);">running</strong>' : ' (ended)')
+            : r.kind === 'suspension' ? 'From ' + esc(r.issued) + (r.suspendTo ? ' to ' + esc(r.suspendTo) : '') + (r.status === 'active' ? ' <strong style="color:var(--critical);">running</strong>' : r.status === 'withdrawn' ? ' (withdrawn)' : ' (ended)') + (r.status === 'active' || r.status === 'ended' ? ' · attendance: suspended (paid), not absent' : '')
             : r.kind === 'pip' ? esc(r.issued) + ', review ' + esc(r.reviewOn) + (r.status === 'met' ? ' · <strong>met</strong>' : r.status === 'not_met' ? ' · <strong>not met</strong>' : '')
             : r.kind === 'appeal' ? 'Lodged ' + esc(r.issued) + ', decided by ' + esc(r.chair) + (r.outcome ? ': <strong>' + esc({ dismissed: 'dismissed (sanction stands)', upheld: 'upheld (set aside)', reduced: 'reduced to ' + (d.labels[r.sanction] || r.sanction) }[r.outcome]) + '</strong>' : ' (open)')
             : esc(r.issued) + (r.expires ? ' – ' + esc(r.expires) : '') + ' by ' + esc(r.issuedBy) + (r.signed === 'refused' ? ', refused to sign (witness ' + esc(r.witness) + ')' : '');
@@ -8960,6 +8962,7 @@
   function attdChip_(r) {
     var label = ATTD_LABEL[r.status] || r.status;
     if (r.status === 'leave' && r.leaveType) label = r.leaveType;
+    if (r.status === 'leave' && r.suspended) return '<span title="Precautionary suspension in Discipline (case ' + esc(r.suspended) + '): paid, not absent" style="display:inline-block; padding:2px 8px; border-radius:100px; font-size:11px; font-weight:700; white-space:nowrap; background:color-mix(in srgb, var(--series-total) 16%, transparent); color:var(--series-total);">Suspended · ' + esc(r.suspended) + '</span>';   // §240
     if (r.status === 'holiday' && r.holiday) label = r.holiday;
     if (r.status === 'not-started' && r.start) label = 'Starts ' + r.start;
     return '<span style="display:inline-block; padding:2px 8px; border-radius:100px; font-size:11px; font-weight:700; white-space:nowrap; background:color-mix(in srgb, ' + (ATTD_COLOR[r.status] || 'var(--text-muted)') + ' 16%, transparent); color:' + (ATTD_COLOR[r.status] || 'var(--text-muted)') + ';">' + esc(label) + '</span>';
@@ -9014,7 +9017,7 @@
       ['present', isToday ? 'In / came in' : 'Came in', cnt(function (r) { return r.status === 'present' || r.status === 'in' || r.status === 'holiday-worked'; }), d.holiday ? 'Clocked in (planned or not)' : 'Clocked in for their shift', 'var(--good)'],
       ['late', 'Late', cnt(function (r) { return r.lateMin > 0; }), 'More than ' + d.graceMin + ' min after the start', 'var(--warning)'],
       ['absent', isToday ? 'Absent / not in yet' : 'Absent', cnt(function (r) { return r.status === 'absent' || r.status === 'not-in' || r.status === 'holiday-absent' || r.status === 'extra-absent'; }), d.holiday ? 'Holiday team not in (warning, no deduction)' : 'No clock-in, not on leave' + (d.rows.some(function (r) { return r.status === 'extra-absent'; }) ? ' (extra day: warning only)' : ''), 'var(--critical)'],
-      ['leave', 'On leave / holiday', cnt(function (r) { return r.status === 'leave' || r.status === 'holiday'; }), 'Approved leave or public holiday', 'var(--brand)'],
+      ['leave', 'On leave / holiday', cnt(function (r) { return r.status === 'leave' || r.status === 'holiday'; }), (rows.some(function (r) { return r.suspended && r.status === 'leave'; }) ? 'Approved leave, suspension (paid) or public holiday' : 'Approved leave or public holiday'), 'var(--brand)'],
       ['issues', 'Left early / missed clock', cnt(function (r) { return r.earlyMin > 0 || r.status === 'no-clock-out' || r.status === 'no-clock-in' || r.status === 'worked-off' || r.status === 'holiday-worked'; }), 'Early leavers, missing clock-ins or clock-outs, day-off clock-ins', 'var(--warning)']
     ];
     var tilesEl = document.getElementById('attd-tiles');
