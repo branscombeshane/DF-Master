@@ -2290,7 +2290,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-21.329-suspension-attendance';
+  var FRONTEND_BUILD = '2026-12-21.330-late-suspension';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -7998,18 +7998,18 @@
       '<div class="field"><label>Date of the incident</label><input type="date" id="disc-inc" max="' + esc(d.today) + '" value="' + esc(opt.date || '') + '"></div>' +
       '<div class="field"><label>Last day (only if it ran over several days)</label><input type="date" id="disc-inc-to" max="' + esc(d.today) + '"></div>' +
       '<div class="field" style="grid-column:1/-1;"><label id="disc-details-label">What happened (when, where, what was done or said, who saw it)</label><textarea id="disc-details" rows="3" maxlength="1200" style="width:100%;">' + esc(opt.details || '') + '</textarea></div>';
-    return '<div class="wa-box" style="margin-top:14px;" id="disc-next-box">' + (opt.absence ? '<strong>Next step: ' + esc(d.labels[opt.kind]) + '</strong> for ' + esc(discShortDates_(opt.dates)) + '<div style="font-size:12px; margin-top:4px;">' + esc(opt.why) + '</div>' : '<strong id="disc-next-title">' + (opt.caseNo ? 'Next step in case ' + esc(opt.caseNo) : 'New case') + '</strong><div style="font-size:12px; margin-top:4px;" id="disc-next-why">Choose the offence and the incident date to see the next step.</div>') +
+    return '<div class="wa-box" style="margin-top:14px;" id="disc-next-box">' + (opt.absence ? '<strong>Next step: ' + esc(d.labels[opt.kind]) + '</strong> for ' + esc(discShortDates_(opt.dates)) + '<div style="font-size:12px; margin-top:4px;">' + esc(opt.why) + '</div>' : '<strong id="disc-next-title">' + (opt.suspOnly ? 'Precautionary suspension in case ' + esc(opt.caseNo) : opt.caseNo ? 'Next step in case ' + esc(opt.caseNo) : 'New case') + '</strong><div style="font-size:12px; margin-top:4px;" id="disc-next-why">' + (opt.suspOnly ? (opt.leftOn ? 'They left on ' + esc(opt.leftOn) + ': the suspension ends on that day at the latest. Use the day they were sent home as the date of this step.' : 'Sent home while the hearing is waiting? Record it here: the days are paid, never absent.') : 'Choose the offence and the incident date to see the next step.') + '</div>') +
       '<div style="font-size:12px; margin-top:6px;"><strong>Before any warning:</strong> meet the employee, tell them what they are accused of and ask for their side. Write down what they say. Check whether there is a good reason (a sick note, an emergency, an instruction they did not get).</div></div>' +
       '<div style="margin-top:10px; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;">' + offSel +
       '<div class="field"><label>Step</label><select id="disc-kind"></select></div>' +
-      '<div class="field"><label>Date of this step (the day it is given / handed over)</label><input type="date" id="disc-issued" value="' + esc(d.today) + '" max="' + esc(new Date(new Date(d.today + 'T00:00:00Z').getTime() + 14 * 86400000).toISOString().slice(0, 10)) + '"></div>' +
+      '<div class="field"><label>Date of this step (the day it is given / handed over)</label><input type="date" id="disc-issued" value="' + esc(opt.suspOnly && opt.issued ? opt.issued : d.today) + '" max="' + esc(new Date(new Date(d.today + 'T00:00:00Z').getTime() + 14 * 86400000).toISOString().slice(0, 10)) + '"></div>' +
       '<div class="field"><label id="disc-by-label">Manager dealing with it</label><select id="disc-by">' + mgrOpts + '</select></div>' +
       '<div class="field" data-disc-f="side" style="grid-column:1/-1;"><label>Employee\'s explanation (what they said)</label><textarea id="disc-side" rows="2" maxlength="600" style="width:100%;"></textarea></div>' +
       '<div class="field" data-disc-f="sign"><label>Employee signed?</label><select id="disc-signed"><option value="">— choose —</option><option value="yes">Yes, signed</option><option value="refused">Refused to sign</option></select></div>' +
       '<div class="field" data-disc-f="witness"><label>Witness (refused to sign)</label><input type="text" id="disc-witness" maxlength="80"></div>' +
       '<div class="field" data-disc-f="return"><label>Must return or contact us by</label><input type="date" id="disc-return"></div>' +
       '<div class="field" data-disc-f="susp" style="grid-column:1/-1;"><label>Why must the employee stay away while it is investigated?</label><input type="text" id="disc-susp-why" maxlength="400" placeholder="e.g. could influence witnesses or tamper with evidence; danger to people or property"></div>' +
-      '<div class="field" data-disc-f="susp"><label>Suspended until (optional; usually the hearing)</label><input type="date" id="disc-susp-to">' +
+      '<div class="field" data-disc-f="susp"><label>Suspended until (optional; usually the hearing)</label><input type="date" id="disc-susp-to"' + (opt.leftOn ? ' value="' + esc(opt.leftOn) + '" max="' + esc(opt.leftOn) + '"' : '') + '>' +
         // §240 the suspension is what makes days "suspended" in attendance (paid, never absent): there is no other way
         '<div class="hint" style="margin:4px 0 0;">From the date of this step until the suspension ends, their shift days show in attendance as <strong>Suspended pending disciplinary</strong> with this case number: paid, never absent. Sent home earlier? Use that day as the date.</div></div>' +
       '<div class="field" data-disc-f="hearing"><label id="disc-at-label">Hearing date and time (at least 48 h after the notice)</label><input type="datetime-local" id="disc-at"></div>' +
@@ -8032,8 +8032,10 @@
       for (var t = new Date(a + 'T00:00:00Z'), g = 0; t.toISOString().slice(0, 10) <= b && g < 62; t = new Date(t.getTime() + 86400000), g++) out.push(t.toISOString().slice(0, 10));
       return out;
     };
+    if (opt.suspOnly) suggested = 'suspension';
     var kindsFor = function (code) {
       var o = discOff_(code);
+      if (opt.suspOnly) return ['suspension'];
       if (!code) return [];
       if (o.cat === 'incapacity') return code === 'POORPERF' ? ['counsel', 'pip', 'enquiry', 'suspension'] : ['counsel', 'enquiry'];
       return (code === 'ABS' || code === 'ABSCOND' ? ['counsel', 'verbal', 'written', 'final', 'abscond', 'suspension', 'hearing'] : ['counsel', 'verbal', 'written', 'final', 'suspension', 'hearing']);
@@ -8072,6 +8074,7 @@
     };
     var suggest = function () {
       if (opt.absence) return;
+      if (opt.suspOnly) { fillKinds(); return; }
       var code = offCode(), dt = (datesNow()[0] || ''), o = discOff_(code);
       document.getElementById('disc-off-rule').innerHTML = code ? esc('Rule: ' + o.rule) + (code === 'ABS' || code === 'ABSCOND' ? '<br><strong style="color:var(--warning);">Only for absences the clock system did not record</strong> (not on BioTime, walked off during the shift, abscondment you know of before Absent Management). Days confirmed in Absent Management appear on the Discipline page by themselves; use those instead.' + (code === 'ABS' ? ' 3 or more work days in a row: choose Abscondment.' : '') : '') : '';
       if (!code) { suggested = ''; fillKinds(); return; }
@@ -8121,12 +8124,20 @@
     document.getElementById('disc-preview').addEventListener('click', function () { preview('main'); });
     document.getElementById('disc-preview2').addEventListener('click', function () { preview('charge'); });
   }
+  // §241 Add suspension on a case: someone who left (none in that case yet), or a hearing / enquiry of the case still open
+  // (no suspension running). Same rules on the server (apiSaveDiscipline_).
+  function discCanSuspend_(x, rs) {
+    var live = function (q) { return q.kind === 'suspension' && q.status !== 'withdrawn'; };
+    if (x.dismissed) return !rs.some(live);
+    if (x.records.some(function (q) { return q.kind === 'suspension' && q.status === 'active'; })) return false;
+    return rs.some(function (q) { return (q.kind === 'hearing' || q.kind === 'enquiry') && (q.status === 'notice' || q.status === 'pending_owner'); });
+  }
   function openDiscPerson_(id, o2) {
     var d = discState.data, x = d.people.filter(function (p) { return p.employeeId === id; })[0]; if (!x) return;
     o2 = o2 || {};
     var h = '<div class="toolbar" style="margin:0 0 6px;"><span class="save-status" id="disc-p-status"></span>' + (x.dismissed ? '' : '<button class="btn secondary small" type="button" id="disc-p-new" style="margin-left:auto;">+ New case for ' + esc(x.name.split(' ')[0]) + '</button>') + '</div>';
     // §231 left the company: the file stays, read only
-    if (x.dismissed) h += '<div class="wa-box" style="margin:0 0 10px;"><strong>' + esc(x.leftLabel || 'Left') + ' on ' + esc(x.dateDischarged || '?') + '</strong>' + (x.leftReason ? ' (' + esc(x.leftReason) + ')' : '') + '. Their disciplinary file is kept here, read only: letters can still be printed' + ((x.todo || []).length ? ' and the open hearing closed off' : '') + '.</div>';
+    if (x.dismissed) h += '<div class="wa-box" style="margin:0 0 10px;"><strong>' + esc(x.leftLabel || 'Left') + ' on ' + esc(x.dateDischarged || '?') + '</strong>' + (x.leftReason ? ' (' + esc(x.leftReason) + ')' : '') + '. Their disciplinary file is kept here, read only: letters can still be printed' + ((x.todo || []).length ? ' and the open hearing closed off' : '') + ', and a precautionary suspension added to a case (Add suspension) so the days they were sent home count as paid, not absent.</div>';
     // to do
     var todo = (x.todo || []);
     if (todo.length) h += '<div class="wa-box warn" style="margin:0 0 10px;"><strong>To do:</strong> ' + todo.map(function (t) { return esc(t.text); }).join(' · ') + '</div>';
@@ -8140,6 +8151,8 @@
     var n = x.next, formOpt = null;
     if (!x.dismissed && n && n.kind !== 'outcome' && n.kind !== 'owner' && !o2.newCase && !o2.caseNo) formOpt = { absence: true, kind: n.kind, dates: n.dates, why: n.why, offence: n.offence || 'ABS' };
     if (!x.dismissed && (o2.newCase || o2.caseNo) && !(n && (n.kind === 'outcome' || n.kind === 'owner'))) formOpt = { absence: false, caseNo: o2.caseNo || '', offence: o2.offence || '', date: o2.date || '', details: o2.details || '' };
+    // §241 Add suspension: on a case with an open hearing, or on a case of someone who left (ends by the discharge date)
+    if (o2.suspOnly) formOpt = { absence: false, suspOnly: true, caseNo: o2.caseNo, offence: o2.offence || '', date: o2.date || '', details: o2.details || '', issued: o2.issued || '', leftOn: x.dismissed ? (x.dateDischarged || '') : '' };
     if (formOpt) h += discStepFormHtml_(d, formOpt);
     // open hearing / enquiry outcome
     var hr0 = x.records.filter(function (r) { return (r.kind === 'hearing' || r.kind === 'enquiry') && (r.status === 'notice' || r.status === 'pending_owner'); })[0];
@@ -8187,7 +8200,8 @@
     h += '<h3 style="font-size:14px; margin:16px 0 6px;">Cases and steps</h3>' + (order.length ? order.map(function (cn) {
       var rs = cases[cn], first = rs[rs.length - 1];
       return '<div style="border:1px solid var(--gridline); border-radius:8px; padding:8px 10px; margin-bottom:8px;"><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong>' + esc(cn) + '</strong><span style="font-size:12px; color:var(--text-muted);">' + esc(first.offenceName || first.offence) + '</span>' +
-        (!x.dismissed && cn !== '—' ? '<button class="btn secondary small" type="button" data-disc-cont="' + esc(cn) + '" style="margin-left:auto;">Next step in this case</button>' : '') + '</div>' +
+        (!x.dismissed && cn !== '—' ? '<button class="btn secondary small" type="button" data-disc-cont="' + esc(cn) + '" style="margin-left:auto;">Next step in this case</button>' : '') +
+        (cn !== '—' && discCanSuspend_(x, rs) ? '<button class="btn secondary small" type="button" data-disc-susp="' + esc(cn) + '"' + (x.dismissed ? ' style="margin-left:auto;"' : '') + '>Add suspension</button>' : '') + '</div>' +
         '<table class="data-table" style="margin-top:6px;"><tbody>' + rs.map(function (r) {
           var det = (r.kind === 'hearing' || r.kind === 'enquiry') ? 'Notice ' + esc(r.issued) + ', ' + esc(r.hearingAt.replace('T', ' ')) + ', chair ' + esc(r.chair) + (r.outcome ? '<br>Outcome: <strong>' + esc(DISC_OUTCOME_[r.outcome] || r.outcome) + '</strong> (' + esc(r.heldOn) + ')' : '') + (r.status === 'pending_owner' ? '<br><strong style="color:var(--brand);">Waiting for the Owner</strong>' : r.status === 'dismissed' ? '<br><strong>Dismissed</strong>' : '')
             : r.kind === 'abscond' ? 'Sent ' + esc(r.issued) + ', return by ' + esc(r.hearingAt)
@@ -8216,6 +8230,12 @@
     discModal_('Discipline — ' + x.name, x.department + (x.role ? ' · ' + x.role : '') + (x.absences ? ' · ' + x.absences + ' confirmed absence' + (x.absences === 1 ? '' : 's') + ' in 12 months' + (x.sundays ? ' (' + x.sundays + ' on a Sunday)' : '') : '') + ((x.warnings || []).length ? ' · ' + x.warnings.map(function (w) { return w.label + ' until ' + w.expires; }).join(', ') : ''), h);
     if (formOpt) discStepFormWire_(d, x, formOpt);
     var nb = document.getElementById('disc-p-new'); if (nb) nb.addEventListener('click', function () { openDiscPerson_(x.employeeId, { newCase: true }); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-disc-susp]'), function (b) { b.addEventListener('click', function () {
+      var cn = b.getAttribute('data-disc-susp'), rs = cases[cn], r = rs[rs.length - 1];
+      var iss = rs.map(function (q) { return q.issued; }).filter(Boolean).sort()[0] || '';
+      openDiscPerson_(x.employeeId, { suspOnly: true, caseNo: cn, offence: r.offence, date: r.dates[0] || '', details: r.details, issued: iss });
+      var bx = document.getElementById('disc-next-box'); if (bx) bx.scrollIntoView({ block: 'center' });
+    }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-disc-cont]'), function (b) { b.addEventListener('click', function () {
       var cn = b.getAttribute('data-disc-cont'), r = cases[cn][cases[cn].length - 1];
       openDiscPerson_(x.employeeId, { caseNo: cn, offence: r.offence, date: r.dates[0] || '', details: r.details });
