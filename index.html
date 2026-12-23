@@ -1212,7 +1212,7 @@
     </div>
 
     <h3 style="margin:20px 0 4px; font-size:14px; color:var(--text-muted);">SARS &amp; payroll tax details</h3>
-    <p class="panel-sub" style="margin-top:0;">Used to calculate PAYE, UIF, ETI and the medical tax credit correctly — leave blank if unknown and it degrades safely (age unknown = no age-related rebate beyond the standard one; no ETI without a date of birth).</p>
+    <p class="panel-sub" style="margin-top:0;">Used to calculate PAYE, UIF and the medical tax credit correctly — leave blank if unknown and it degrades safely (age unknown = no age-related rebate beyond the standard one).</p>
     <div class="form-grid">
       <div class="field">
         <label>ID number</label>
@@ -2290,7 +2290,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-22.331-pay-window';
+  var FRONTEND_BUILD = '2026-12-23.332-no-eti';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -6925,10 +6925,10 @@
       '<div class="kpi-row hero"><span>Employee + employer</span><span class="val">' + money(e.uifTotal) + '</span></div></div>' +
       '<div class="kpi-card"><div class="kpi-head"><span class="name">SDL</span></div>' +
       '<div class="kpi-row hero"><span>Employer levy</span><span class="val">' + money(e.sdl) + '</span></div></div>' +
-      '<div class="kpi-card"><div class="kpi-head"><span class="name">ETI</span></div>' +
-      '<div class="kpi-row hero"><span>Incentive claimed</span><span class="val">' + money(e.eti) + '</span></div></div>' +
+      (e.etiClaimed ? '<div class="kpi-card"><div class="kpi-head"><span class="name">ETI</span></div>' +
+      '<div class="kpi-row hero"><span>Incentive claimed</span><span class="val">' + money(e.eti) + '</span></div></div>' : '') +   // §243 not claimed
       '<div class="kpi-card"><div class="kpi-head"><span class="name">Net payable to SARS</span></div>' +
-      '<div class="kpi-row hero"><span>PAYE + UIF + SDL − ETI</span><span class="val">' + money(e.netToSars) + '</span></div></div>' +
+      '<div class="kpi-row hero"><span>PAYE + UIF + SDL' + (e.etiClaimed ? ' − ETI' : '') + '</span><span class="val">' + money(e.netToSars) + '</span></div></div>' +
       '<div class="kpi-card"><div class="kpi-head"><span class="name">Gross payroll</span></div>' +
       '<div class="kpi-row hero"><span>All active employees</span><span class="val">' + money(e.grossPayroll) + '</span></div></div>';
 
@@ -6941,7 +6941,7 @@
       '<div class="kpi-card"><div class="kpi-head"><span class="name">Amount Payable</span></div>' +
       '<div class="kpi-row hero"><span>Due to SARS</span><span class="val">' + money(e.amountPayable) + '</span></div></div>' +
       '<div class="kpi-card"><div class="kpi-head"><span class="name">Control Total</span></div>' +
-      '<div class="kpi-row hero"><span>PAYE + SDL + UIF, before ETI</span><span class="val">' + money(e.controlTotal) + '</span></div></div>' +
+      '<div class="kpi-row hero"><span>PAYE + SDL + UIF' + (e.etiClaimed ? ', before ETI' : '') + '</span><span class="val">' + money(e.controlTotal) + '</span></div></div>' +
       '<div class="kpi-card"><div class="kpi-head"><span class="name">Employees</span></div>' +
       '<div class="kpi-row"><span>Permanent</span><span class="val">' + e.permCount + '</span></div>' +
       '<div class="kpi-row"><span>Non-permanent</span><span class="val">' + e.nonPermCount + '</span></div></div>' +
@@ -6953,7 +6953,7 @@
     var head = '<thead><tr><th style="text-align:left;">Name</th><th style="text-align:left;">Department</th>' +
       '<th>Base</th><th style="text-align:left;">Adjustments</th><th>Gross</th>' +
       '<th>PAYE</th><th>PAYE YTD</th><th>UIF (ee)</th><th>UIF YTD</th><th>SDL</th><th>SDL YTD</th>' +
-      '<th>Retirement</th><th>Medical credit</th><th>ETI</th><th>Net pay</th></tr></thead>';
+      '<th>Retirement</th><th>Medical credit</th>' + (e.etiClaimed ? '<th>ETI</th>' : '') + '<th>Net pay</th></tr></thead>';
     var rows = (pr.payslips || []).filter(function (ps) { return !selectedCo || ps.companyId === selectedCo.companyId; });
     var body = '<tbody>' + (rows.length ? rows.map(function (ps) {
       return '<tr>' +
@@ -6970,10 +6970,10 @@
         '<td>' + money(ps.sdlYtd) + '</td>' +
         '<td>' + money(ps.retirementDeduction) + '</td>' +
         '<td>' + money(ps.medicalCredit) + '</td>' +
-        '<td>' + money(ps.eti) + '</td>' +
+        (e.etiClaimed ? '<td>' + money(ps.eti) + '</td>' : '') +
         '<td>' + money(ps.net) + '</td>' +
         '</tr>';
-    }).join('') : '<tr><td colspan="15" style="text-align:center; color:var(--text-muted);">No payroll run recorded for this month yet — click "Run payroll for this month" above.</td></tr>') + '</tbody>';
+    }).join('') : '<tr><td colspan="' + (e.etiClaimed ? 15 : 14) + '" style="text-align:center; color:var(--text-muted);">No payroll run recorded for this month yet — click "Run payroll for this month" above.</td></tr>') + '</tbody>';
     table.innerHTML = head + body;
 
     renderReportsPayslipsTable();
