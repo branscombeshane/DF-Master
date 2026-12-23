@@ -745,6 +745,41 @@
   .modal-card p.sub { color: var(--text-secondary); font-size: 12px; margin: 0 0 18px; }
   .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
   .modal-card.wide { max-width: 640px; }
+  /* §244 Add / Edit employee: one wide screen (up to 5 columns), explanations behind the small i, heading and Save always in view */
+  #employee-modal { padding: 12px; }
+  .emp-card { max-width: 1120px; padding: 0; display: flex; flex-direction: column; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
+  .emp-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 22px; border-bottom: 1px solid var(--border); }
+  .modal-card .emp-head h2 { margin: 0; }
+  .emp-body { overflow-y: auto; min-height: 0; padding: 10px 22px 14px; }
+  .emp-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 22px; border-top: 1px solid var(--border); }
+  .emp-foot .error-text { margin: 0; flex: 1 1 260px; min-height: 0; }
+  .emp-body h3 { margin: 12px 0 6px; font-size: 13px; color: var(--text-muted); }
+  .emp-body .emp-sub { font-weight: 400; font-size: 12px; margin-left: 6px; }
+  .emp-body .form-grid { grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 9px 14px; }
+  .emp-body .field { margin-bottom: 0; min-width: 0; }
+  .emp-body .field input:not([type=checkbox]), .emp-body .field select { height: 34px; padding: 4px 10px; font-size: 14px; }
+  .emp-body .lab { display: flex; align-items: center; gap: 5px; }
+  .emp-body .field .lab { margin-bottom: 4px; }
+  .emp-body .field .lab label { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .emp-body .field label.chk, #payroll-extra-roles label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; font-size: 13px; color: var(--text-primary); margin: 0; }
+  .emp-body .field input[type=checkbox] { width: auto; margin: 0; }
+  .emp-body .field > label.chk, #payroll-extra-roles { min-height: 34px; align-items: center; }
+  #payroll-extra-roles { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+  .emp-body .span2 { grid-column: span 2; }
+  .emp-status { padding: 8px 12px; border-radius: 8px; background: var(--surface-1); font-size: 13px; }
+  .emp-status-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+  .emp-status-btns { margin-left: auto; display: flex; gap: 8px; }
+  #payroll-employment-history { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 12px; color: var(--text-secondary); }
+  .tip-i { flex: 0 0 auto; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--text-muted); font: italic 700 10px/1 Georgia, serif; cursor: help; }
+  .tip-i:hover, .tip-i:focus { border-color: var(--brand); color: var(--brand); outline: none; }
+  #tip-bubble { position: fixed; z-index: 70; max-width: 280px; padding: 8px 11px; border-radius: 8px; background: var(--card); color: var(--text-primary); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0,0,0,0.25); font-size: 12px; line-height: 1.4; pointer-events: none; }
+  @media (max-height: 700px) and (min-width: 900px) {   /* small laptops */
+    #employee-modal { padding: 6px; } .emp-card { max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); }
+    .emp-head, .emp-foot { padding-top: 7px; padding-bottom: 7px; } .emp-body { padding-top: 6px; padding-bottom: 8px; }
+    .emp-body h3 { margin: 8px 0 3px; } .emp-body .form-grid { row-gap: 6px; } .emp-status { padding: 4px 10px; }
+    .emp-body .field .lab { margin-bottom: 2px; } .emp-body .field input:not([type=checkbox]), .emp-body .field select { height: 31px; }
+  }
+  @media (max-width: 480px) { .emp-body .span2 { grid-column: auto; } .emp-head, .emp-body, .emp-foot { padding-left: 14px; padding-right: 14px; } }
 
   /* ---------- Payslip ----------
      Each logical group (Employee Info, Banking Details, Earnings,
@@ -1060,79 +1095,23 @@
 </div>
 
 <div class="modal-overlay" id="employee-modal">
-  <div class="modal-card wide">
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:4px;">
-      <h2 id="payroll-form-title" style="margin:0;">Add employee</h2>
+  <div class="modal-card emp-card">
+    <div class="emp-head">
+      <h2 id="payroll-form-title">Add employee</h2>
       <button class="btn secondary small" id="employee-modal-close-btn">Close</button>
     </div>
     <input type="hidden" id="payroll-edit-id">
-    <div class="form-grid">
-      <div class="field">
-        <label>Name</label>
-        <input type="text" id="payroll-name">
-      </div>
-      <div class="field">
-        <label>Department</label>
-        <select id="payroll-department"></select>
-      </div>
-      <div class="field">
-        <label>Shift *</label>
-        <select id="payroll-shift"></select>
-        <div class="hint" id="payroll-shift-hint">Every employee needs a shift: it decides their clock-in times, late, absent and overtime. A change here applies from today; for a few days only, use Attendance → Daily Attendance.</div>
-      </div>
-      <div class="field">
-        <label>Employee number</label>
-        <input type="text" id="payroll-empnum" disabled>
-        <div class="hint" id="payroll-empnum-hint">Assigned automatically when you save a new employee.</div>
-      </div>
-      <div class="field">
-        <label>Role *</label>
-        <select id="payroll-job-title"></select>
-        <div class="hint" id="payroll-job-title-hint"></div>
-      </div>
-      <div class="field" id="payroll-extra-roles-field" style="display:none;">
-        <label>Extra roles</label>
-        <div id="payroll-extra-roles" style="display:flex; flex-wrap:wrap; gap:4px 14px;"></div>
-        <div class="hint">On top of the main role, e.g. a driver who is also a checker.</div>
-      </div>
-      <div class="field">
-        <label>Days per week</label>
-        <input type="number" step="0.5" id="payroll-days">
-        <div class="hint">Leave blank for a fixed monthly salary (e.g. Directors) — no day/hour rate is calculated.</div>
-      </div>
-      <div class="field" id="payroll-amount-field">
-        <label>Monthly amount (R)</label>
-        <input type="number" step="0.01" id="payroll-amount">
-      </div>
-      <div class="field">
-        <label>Date employed</label>
-        <input type="date" id="payroll-date">
-        <div class="hint" id="payroll-prorata-hint" style="display:none;"></div>
-      </div>
-    </div>
-    <div class="form-grid">
-      <div class="field">
-        <label>Contact number *</label>
-        <input type="text" id="payroll-contact-number">
-        <div class="hint">Required — feeds SARS field 3136 on the Employer Reconciliation export.</div>
-      </div>
-      <div class="field">
-        <label>Address</label>
-        <input type="text" id="payroll-address">
-      </div>
-    </div>
-    <div class="field">
-      <label>Notes</label>
-      <input type="text" id="payroll-notes">
-    </div>
-    <div class="field" id="payroll-status-field" style="display:none;">
-      <label>Employment status</label>
-      <div id="payroll-status-display" style="margin:4px 0 8px; font-size:14px;"></div>
-      <div style="display:flex; gap:8px;">
-        <button type="button" class="btn secondary small" id="payroll-discharge-btn" style="display:none;">Discharge employee</button>
-        <button type="button" class="btn secondary small" id="payroll-rehire-btn" style="display:none;">Rehire employee</button>
-        <button type="button" class="btn secondary small" id="payroll-editdischarge-btn" style="display:none;">Edit discharge date</button>
-      </div>
+    <div class="emp-body">
+      <div class="emp-status" id="payroll-status-field" style="display:none;">
+        <div class="emp-status-line">
+          <strong id="payroll-status-display"></strong>
+          <span id="payroll-employment-history" title="Employment history"></span>
+          <span class="emp-status-btns">
+            <button type="button" class="btn secondary small" id="payroll-discharge-btn" style="display:none;">Discharge employee</button>
+            <button type="button" class="btn secondary small" id="payroll-rehire-btn" style="display:none;">Rehire employee</button>
+            <button type="button" class="btn secondary small" id="payroll-editdischarge-btn" style="display:none;">Edit discharge date</button>
+          </span>
+        </div>
       <div id="payroll-editdischarge-fields" style="display:none; margin-top:10px; padding:10px; border:1px solid var(--border); border-radius:6px;">
         <div class="form-grid">
           <div class="field">
@@ -1179,97 +1158,155 @@
           <button type="button" class="btn secondary small" id="payroll-rehire-cancel-btn">Cancel</button>
         </div>
       </div>
-      <div style="margin-top:14px;">
-        <div class="hint" style="margin-bottom:4px;">Employment history</div>
-        <div id="payroll-employment-history" style="font-size:13px; color:var(--text-secondary);"></div>
       </div>
-    </div>
 
-    <h3 style="margin:20px 0 4px; font-size:14px; color:var(--text-muted);">Banking details</h3>
-    <p class="panel-sub" style="margin-top:0;" id="payroll-bank-details-hint">Shown on the payslip — required when Pay Method is "EFT / Bank Transfer"; safe to leave blank for Cash or Cheque.</p>
-    <div class="form-grid">
-      <div class="field">
-        <label id="payroll-bank-name-label">Bank name</label>
-        <input type="text" id="payroll-bank-name">
+      <h3>Job &amp; pay</h3>
+      <div class="form-grid">
+        <div class="field">
+          <div class="lab"><label>Name *</label></div>
+          <input type="text" id="payroll-name">
+        </div>
+        <div class="field">
+          <div class="lab"><label>Department *</label></div>
+          <select id="payroll-department"></select>
+        </div>
+        <div class="field">
+          <div class="lab"><label>Role *</label></div>
+          <select id="payroll-job-title"></select>
+          <div class="hint" id="payroll-job-title-hint"></div>
+        </div>
+        <div class="field">
+          <div class="lab"><label>Shift *</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <select id="payroll-shift"></select>
+          <div class="tip-text" id="payroll-shift-hint" hidden>Every employee needs a shift: it decides their clock-in times, late, absent and overtime. A change here applies from today; for a few days only, use Attendance → Daily Attendance.</div>
+        </div>
+        <div class="field" id="payroll-extra-roles-field" style="display:none;">
+          <div class="lab"><label>Extra roles</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <div id="payroll-extra-roles"></div>
+          <div class="tip-text" hidden>On top of the main role, e.g. a driver who is also a checker.</div>
+        </div>
+        <div class="field">
+          <div class="lab"><label>Employee number</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <input type="text" id="payroll-empnum" disabled>
+          <div class="tip-text" id="payroll-empnum-hint" hidden>Assigned automatically when you save a new employee.</div>
+        </div>
+        <div class="field">
+          <div class="lab"><label>Days per week</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <input type="number" step="0.5" id="payroll-days">
+          <div class="tip-text" hidden>Leave blank for a fixed monthly salary (e.g. Directors) — no day/hour rate is calculated.</div>
+        </div>
+        <div class="field" id="payroll-amount-field">
+          <div class="lab"><label>Monthly amount (R)</label></div>
+          <input type="number" step="0.01" id="payroll-amount">
+        </div>
+        <div class="field">
+          <div class="lab"><label>Date employed</label></div>
+          <input type="date" id="payroll-date">
+          <div class="hint" id="payroll-prorata-hint" style="display:none;"></div>
+        </div>
+        <div class="field">
+          <div class="lab"><label>Employment type</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <select id="payroll-employment-type"><option value="Permanent">Permanent</option><option value="Non-permanent">Non-permanent</option></select>
+          <div class="tip-text" hidden>Feeds the permanent/non-permanent employee counts on the EMP201 report.</div>
+        </div>
       </div>
-      <div class="field">
-        <label id="payroll-branch-code-label">Branch code</label>
-        <input type="text" id="payroll-branch-code">
-      </div>
-      <div class="field">
-        <label id="payroll-account-number-label">Account number</label>
-        <input type="text" id="payroll-account-number">
-      </div>
-      <div class="field">
-        <label>Pay method</label>
-        <input type="text" id="payroll-pay-method" list="payroll-pay-method-list" value="EFT / Bank Transfer">
-        <datalist id="payroll-pay-method-list">
-          <option value="EFT / Bank Transfer">
-          <option value="Cheque">
-          <option value="Cash">
-        </datalist>
-      </div>
-    </div>
 
-    <h3 style="margin:20px 0 4px; font-size:14px; color:var(--text-muted);">SARS &amp; payroll tax details</h3>
-    <p class="panel-sub" style="margin-top:0;">Used to calculate PAYE, UIF and the medical tax credit correctly — leave blank if unknown and it degrades safely (age unknown = no age-related rebate beyond the standard one).</p>
-    <div class="form-grid">
-      <div class="field">
-        <label>ID number</label>
-        <input type="text" id="payroll-id-number">
+      <h3>Contact</h3>
+      <div class="form-grid">
+        <div class="field">
+          <div class="lab"><label>Contact number *</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <input type="text" id="payroll-contact-number">
+          <div class="tip-text" hidden>Required — feeds SARS field 3136 on the Employer Reconciliation export.</div>
+        </div>
+        <div class="field span2">
+          <div class="lab"><label>Address</label></div>
+          <input type="text" id="payroll-address">
+        </div>
+        <div class="field span2">
+          <div class="lab"><label>Notes</label></div>
+          <input type="text" id="payroll-notes">
+        </div>
       </div>
-      <div class="field">
-        <label>Income tax number *</label>
-        <input type="text" id="payroll-tax-number" inputmode="numeric" maxlength="12" placeholder="10 digits">
+
+      <h3>Banking <span class="emp-sub" id="payroll-bank-details-hint"></span></h3>
+      <div class="form-grid">
+        <div class="field">
+          <div class="lab"><label>Pay method</label></div>
+          <input type="text" id="payroll-pay-method" list="payroll-pay-method-list" value="EFT / Bank Transfer">
+          <datalist id="payroll-pay-method-list">
+            <option value="EFT / Bank Transfer">
+            <option value="Cheque">
+            <option value="Cash">
+          </datalist>
+        </div>
+        <div class="field">
+          <div class="lab"><label id="payroll-bank-name-label">Bank name</label></div>
+          <input type="text" id="payroll-bank-name">
+        </div>
+        <div class="field">
+          <div class="lab"><label id="payroll-branch-code-label">Branch code</label></div>
+          <input type="text" id="payroll-branch-code">
+        </div>
+        <div class="field">
+          <div class="lab"><label id="payroll-account-number-label">Account number</label></div>
+          <input type="text" id="payroll-account-number">
+        </div>
       </div>
-      <div class="field">
-        <label>Date of birth</label>
-        <input type="date" id="payroll-dob">
-      </div>
-      <div class="field">
-        <label>ID/passport country</label>
-        <input type="text" id="payroll-id-passport-country" placeholder="e.g. ZWE, MWI">
-        <div class="hint">Only meaningful for someone without a clean 13-digit RSA ID number — feeds SARS field 3075. Leave blank otherwise.</div>
-      </div>
-      <div class="field">
-        <label>Medical aid — lives covered</label>
-        <input type="number" step="1" min="0" id="payroll-medical-members">
-        <div class="hint">Member + dependants, e.g. 3 for member + spouse + 1 child. Leave 0/blank for no medical aid.</div>
-      </div>
-      <div class="field">
-        <label>Medical aid contribution (R/month)</label>
-        <input type="number" step="0.01" id="payroll-medical-contribution">
-      </div>
-      <div class="field">
-        <label>Retirement fund contribution (R/month)</label>
-        <input type="number" step="0.01" id="payroll-retirement">
-        <div class="hint">Deducted from taxable income, capped at 27.5% of gross or R350,000/year, whichever is lower.</div>
+
+      <h3 class="lab">SARS &amp; tax <button type="button" class="tip-i" aria-label="What is this?">i</button></h3><div class="tip-text" hidden>Used to calculate PAYE, UIF and the medical tax credit correctly — leave blank if unknown and it degrades safely (age unknown = no age-related rebate beyond the standard one).</div>
+      <div class="form-grid">
+        <div class="field">
+          <div class="lab"><label>ID number</label></div>
+          <input type="text" id="payroll-id-number">
+        </div>
+        <div class="field">
+          <div class="lab"><label>Income tax number *</label></div>
+          <input type="text" id="payroll-tax-number" inputmode="numeric" maxlength="12" placeholder="10 digits">
+        </div>
+        <div class="field">
+          <div class="lab"><label>Date of birth</label></div>
+          <input type="date" id="payroll-dob">
+        </div>
+        <div class="field">
+          <div class="lab"><label>ID/passport country</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <input type="text" id="payroll-id-passport-country" placeholder="e.g. ZWE, MWI">
+          <div class="tip-text" hidden>Only meaningful for someone without a clean 13-digit RSA ID number — feeds SARS field 3075. Leave blank otherwise.</div>
+        </div>
+        <div class="field">
+          <div class="lab"><label>Medical aid: lives covered</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <input type="number" step="1" min="0" id="payroll-medical-members">
+          <div class="tip-text" hidden>Member + dependants, e.g. 3 for member + spouse + 1 child. Leave 0/blank for no medical aid.</div>
+        </div>
+        <div class="field">
+          <div class="lab"><label>Medical aid (R/month)</label></div>
+          <input type="number" step="0.01" id="payroll-medical-contribution">
+        </div>
+        <div class="field">
+          <div class="lab"><label>Retirement fund (R/month)</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <input type="number" step="0.01" id="payroll-retirement">
+          <div class="tip-text" hidden>Deducted from taxable income, capped at 27.5% of gross or R350,000/year, whichever is lower.</div>
+        </div>
+        <div class="field">
+          <div class="lab"><label>UIF</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <label class="chk"><input type="checkbox" id="payroll-uif-exempt">UIF exempt</label>
+          <div class="tip-text" hidden>Typically only directors/members not under a contract of employment — confirm with your accountant before ticking this.</div>
+        </div>
+        <div class="field span2">
+          <div class="lab"><label>Travel Allowance</label><button type="button" class="tip-i" aria-label="What is this?">i</button></div>
+          <label class="chk"><input type="checkbox" id="payroll-travel-allowance-high-business-use">Certify ≥80% business use</label>
+          <div class="tip-text" hidden>Only tick this if you're satisfied this employee will use their vehicle at least 80% for business purposes for the full tax year. SARS then only requires 20% of their monthly Travel Allowance to be taxed (PAYE/UIF/SDL), instead of the usual 80% — this only matters once they actually have a Travel Allowance added in Pay Adjustments. Leave unticked if unsure; it's the safer default and simply means more tax is withheld monthly, reconciled at their own assessment either way.</div>
+        </div>
       </div>
     </div>
-    <div class="field">
-      <label><input type="checkbox" id="payroll-uif-exempt" style="width:auto; margin-right:6px;">UIF exempt</label>
-      <div class="hint">Typically only directors/members not under a contract of employment — confirm with your accountant before ticking this.</div>
-    </div>
-    <div class="field">
-      <label><input type="checkbox" id="payroll-travel-allowance-high-business-use" style="width:auto; margin-right:6px;">Travel Allowance: certify ≥80% business use</label>
-      <div class="hint">Only tick this if you're satisfied this employee will use their vehicle at least 80% for business purposes for the full tax year. SARS then only requires 20% of their monthly Travel Allowance to be taxed (PAYE/UIF/SDL), instead of the usual 80% — this only matters once they actually have a Travel Allowance added in Pay Adjustments. Leave unticked if unsure; it's the safer default and simply means more tax is withheld monthly, reconciled at their own assessment either way.</div>
-    </div>
-    <div class="field">
-      <label>Employment type</label>
-      <select id="payroll-employment-type">
-        <option value="Permanent">Permanent</option>
-        <option value="Non-permanent">Non-permanent</option>
-      </select>
-      <div class="hint">Feeds the permanent/non-permanent employee counts on the EMP201 report.</div>
-    </div>
-    <div class="error-text" id="payroll-error"></div>
-    <div style="display:flex; gap:10px; align-items:center;">
+    <div class="emp-foot">
       <button class="btn" id="payroll-save-btn">Save employee</button>
       <button class="btn secondary" id="payroll-cancel-btn" style="display:none;">Cancel edit</button>
       <span class="save-status" id="payroll-save-status"></span>
+      <div class="error-text" id="payroll-error"></div>
     </div>
   </div>
 </div>
+<div id="tip-bubble" role="tooltip" hidden></div>
 
 <!-- ==================== APP ==================== -->
 <div id="app">
@@ -2290,7 +2327,7 @@
   // BACKEND_BUILD — see the comment next to that constant for why this
   // exists. If these two ever don't match after logging in, a banner says
   // so instead of leaving you to guess why something new isn't showing up.
-  var FRONTEND_BUILD = '2026-12-23.332-no-eti';
+  var FRONTEND_BUILD = '2026-12-23.333-employee-form';
 
   var ENTITY_COLOR_VAR = { jhb: '--series-jhb', veg: '--series-veg', pyroca: '--series-pyroca', cpt: '--series-cpt', blendid: '--series-blendid' };
   var SECTION_LABELS = { dashboard: 'Dashboard', history: 'History', payroll: 'Staff Management', vehicles: 'Vehicles', sales: 'Sales', bonus: 'Bonus (needs Staff Management)' };   // bonus §226
@@ -11209,7 +11246,7 @@
     populateShiftSelect_(e.shift || '');
     populateRoleSelect_(e.jobTitle || '', e.extraRoles || []);
     document.getElementById('payroll-empnum').value = e.employeeNumber || '';
-    document.getElementById('payroll-empnum-hint').textContent = 'Assigned automatically when this employee was created — edit the Sheet directly if it genuinely needs correcting.';
+    document.getElementById('payroll-empnum-hint').textContent = 'Assigned automatically when this employee was created. It cannot be changed here.';
 
     document.getElementById('payroll-days').value = e.days === null ? '' : e.days;
     // HR accounts never receive 'amount' on the employee object at all (see
@@ -11423,6 +11460,28 @@
   });
 
   document.getElementById('employee-modal-close-btn').addEventListener('click', resetEmployeeForm);
+
+  // §244 the small i next to a label: its explanation in a bubble, on hover, keyboard focus or tap
+  (function () {
+    var bub = document.getElementById('tip-bubble'), modal = document.getElementById('employee-modal');
+    function show(btn) {
+      var box = btn.closest('.field'), t = box ? box.querySelector('.tip-text') : btn.closest('.lab').nextElementSibling;
+      if (!t) return;
+      bub.textContent = t.textContent; bub.hidden = false;
+      var r = btn.getBoundingClientRect(), w = bub.offsetWidth, h = bub.offsetHeight;
+      bub.style.left = Math.max(8, Math.min(r.left - 10, window.innerWidth - w - 8)) + 'px';
+      bub.style.top = (r.bottom + 6 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    }
+    function hide() { bub.hidden = true; }
+    Array.prototype.forEach.call(modal.querySelectorAll('.tip-i'), function (b) {
+      b.addEventListener('mouseenter', function () { show(b); });
+      b.addEventListener('mouseleave', hide);
+      b.addEventListener('focus', function () { show(b); });
+      b.addEventListener('blur', hide);
+      b.addEventListener('click', function () { show(b); });
+    });
+    modal.querySelector('.emp-body').addEventListener('scroll', hide);
+  })();
 
   document.getElementById('payroll-cancel-btn').addEventListener('click', resetEmployeeForm);
 
